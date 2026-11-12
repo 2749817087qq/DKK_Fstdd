@@ -144,7 +144,7 @@ AND 不使用T日数据（防look-ahead）
 | 回测引擎 | pandas + numpy + Decimal | 轻量、可审计、无黑盒 |
 | 约束管理 | YAML + SHA-256 | 人类可读 + 机器可验 |
 | 报告格式 | Markdown → PDF | 版本可控、diff友好 |
-| 测试框架 | pytest | 39+11=50 tests, TDD驱动 |
+| 测试框架 | pytest | 54 tests, TDD驱动 |
 
 ---
 
@@ -220,6 +220,21 @@ AND 不使用T日数据（防look-ahead）
 ---
 
 ## 8. 代码位置
+
+> **路径基准**：以下所有 `tools/reits_research/...` 路径均相对仓库根 `E:/FSTDD/stdd-repo`。
+> 本 Skill 是**全局安装的纯文档入口，不携带回测引擎代码**；引擎 17 个文件（8 模块 + 8 测试 + 1 配置）实际位于该仓库内。
+> 在其它工作区触发本 Skill 时，路径不会自动解析到该仓库 —— 必须先 `cd E:/FSTDD/stdd-repo` 再执行下面的命令。
+> `FSTDD_REPO_ROOT` 可作为定位标记（例如指向 `E:/FSTDD/stdd-repo`），但**当前没有任何代码读取它**，设置它不会让引擎自动可用；须以该根目录为 cwd 执行命令。
+
+引擎可用性自检（在仓库根执行，期望 `54 passed`）：
+
+```bash
+cd E:/FSTDD/stdd-repo && PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONPATH=tools/reits_research "C:/Users/Administrator/.workbuddy-ai/binaries/python/envs/default/Scripts/python.exe" -m pytest tools/reits_research/tests/ -q
+```
+
+> ⚠️ `PYTHONPATH` 必须是 `tools/reits_research`（测试用 `from src.xxx import ...`）。
+> 设成 `tools` 会 54 全红 `ModuleNotFoundError: No module named 'src'`，属导入根给错，不是引擎缺陷。
+> 若自检提示文件缺失，先确认 cwd 是仓库根，而不是把「路径找不到」判成「代码不存在」。
 
 回测引擎源码：`tools/reits_research/src/`
 - `data_access.py` — PG+DuckDB 数据接入
