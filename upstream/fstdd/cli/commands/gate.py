@@ -245,6 +245,17 @@ def cmd_gate(args: argparse.Namespace) -> None:
     project_root = Path.cwd()
 
     subcommand = getattr(args, "subcommand", "approve")
+    if subcommand == "brief":
+        # anti-drift-orchestration（2026-11-09）：浓缩锚定视图，与 status --brief 同源。
+        change_dir = _find_change_dir(getattr(args, "name", None), project_root)
+        if change_dir is None or not (change_dir / ".fstdd.yaml").exists():
+            print(" 无活跃 change")
+            return
+        state = yaml.safe_load(
+            (change_dir / ".fstdd.yaml").read_text(encoding="utf-8")) or {}
+        from .status import render_brief
+        print(render_brief(change_dir, state, project_root))
+        return
     if subcommand == "amend-audit":
         change_dir = _find_change_dir(getattr(args, "name", None), project_root)
         if change_dir is None or not change_dir.is_dir():
@@ -330,6 +341,21 @@ def cmd_gate(args: argparse.Namespace) -> None:
         print("         标签约定：[F] 事实（附来源） / [D] 推导（给链） / "
               "[G] 猜测（禁入结论）")
         sys.exit(2)
+
+    # anti-drift-orchestration（2026-11-09）：approve 主路径自动执行三闸聚合检查。
+    # 默认仅回显（confirm 退出码语义不变）；--strict-drift 透传 ci check-drift
+    # --strict 的同一判定（FAIL ⇒ 拦；strict 下 WARN 亦拦）。
+    # amend-audit / file_token 分支在上方已 return，天然不经过此处（豁免语义不受影响）。
+    strict_drift = bool(getattr(args, "strict_drift", False))
+    from .ci import drift_exit_needed, format_drift_summary, run_drift_checks
+
+    drift_summary = run_drift_checks(change_dir, project_root, strict=strict_drift)
+    echo = format_drift_summary(drift_summary)
+    if echo:
+        print(echo)
+    if strict_drift and drift_exit_needed(drift_summary, strict=True):
+        print("  [FAIL] --strict-drift：反漂移检查存在 FAIL/WARN，Gate 确认被拦截。")
+        sys.exit(1)
 
     # Validate gate order
     valid, err = _check_gate_order(gate_num, change_dir)

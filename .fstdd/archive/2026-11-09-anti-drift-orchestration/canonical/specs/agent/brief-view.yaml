@@ -1,0 +1,49 @@
+# brief-view agent_spec.yaml — Agent 验证规格
+
+meta:
+  task_id: "brief-view"
+  change_id: "2026-11-09-anti-drift-orchestration"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd），status --brief 与 gate brief 同源锚定视图"
+  preconditions:
+    - "仓库根可执行 upstream/bin/fstdd"
+    - "测试运行须 PYTHONUTF8=1 PYTHONIOENCODING=utf-8"
+
+steps:
+  - id: CP-1
+    description: "status --brief ≤20 行且含四要素（对应 SC-001）"
+    action: "活跃 change 上执行 status --brief，capsys 取 stdout 按行计数"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "当前相位"
+      - type: stdout_contains
+        expected: "自动化检查覆盖"
+  - id: CP-2
+    description: "无 change 时 brief 退出 0 并明示状态（对应 SC-002）"
+    action: "空仓库执行 status --brief"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "无活跃 change"
+  - id: CP-3
+    description: "gate brief 与 status --brief 关键行逐字一致（对应 SC-003）"
+    action: "同一 change 分别执行两命令，比较相位行/Gate 行/automated 行字符串相等"
+    assertions:
+      - type: exit_code
+        expected: 0
+  - id: CP-4
+    description: "scope 未声明标注 WARN 档、backlog 仅计未闭合（对应 SC-004/SC-005）"
+    action: "无 scope.paths 的 change + 含 - [ ]/ - [x] 混合 backlog，执行 status --brief"
+    assertions:
+      - type: stdout_contains
+        expected: "未声明"
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git show HEAD:upstream/fstdd/cli/commands/status.py 强制重写（禁 git checkout --）"
+    - "git show HEAD:upstream/fstdd/cli/commands/gate.py 强制重写"

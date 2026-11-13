@@ -1,0 +1,94 @@
+baseline:
+  at: '2026-11-09T14:37:10+00:00'
+  base_git_sha: bd6dfe153199ba7f48beed5cfd6718e12ac93aa1
+  clock_source: system
+  established_by: gate1
+  node_id: DESKTOP-TBJSBQ5
+change_id: 2026-11-09-anti-drift-orchestration
+complexity_score: null
+current_phase: deliver
+design_adjustments:
+  count: 0
+last_modified: '2026-11-09T16:09:19+00:00'
+long_range:
+  degrade_conditions: 连续自动修复 3 次失败 / 测试通过率 < 95% / 安全相关问题
+  enabled: true
+  mode: full_auto
+  pre_auth_channel: AskUserQuestion 全自动长程模式（推荐）选项，D哥 选中即确认
+  pre_auth_completed: true
+  pre_auth_timestamp: '2026-11-09T14:41:00+00:00'
+  scope: 小/大设计偏离自动记录；目录/文件/命令/脚本/网络/只读 git 操作放行；Gate 3 不自动跳过
+mode: standard
+phases:
+  build:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-09T16:09:16+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-10 00:08）。[F] test-report.md 落盘：17/17 orchestration
+      测试全绿（4 切片 per-slice 证据链在 .fstdd.yaml）；[F] 全量 1111 passed，3 failed 中 2 个已修（审计表按指纹
+      remap 承接 25 点，复跑 11 passed），1 个为预存基线失败（EXP-2026-0045.md 2026-11-04，早于本 change）；[F]
+      C1 三路评审闭环：代码评审无严重问题 3 建议全采纳、映射 14/14、断言缺口 4 处全补强；[F] C4 失败模式 23 类全量执行，15-22
+      金融红线 N/A 已逐类核对；[F] design-adjustments DA-01..04 落盘；[F] backlog 新增 2 条既有缺陷（porcelain
+      引号/多 change 累积）未顺手改。reits commit 未获授权，闸2 累积 FAIL 如实带入 DELIVER
+    slices_completed:
+      '1':
+        evidence: RED 3 failed(ImportError) -> GREEN 34 passed(含 test_anti_drift_gates
+          24 回归)
+        new_tests: 3
+        status: done
+        tc_coverage: 3/3
+        verified_at: '2026-11-09T14:55:00+00:00'
+      '2':
+        evidence: 首轮 3 failed(场景误用已确认 Gate 幂等短路) -> 修正场景(闸2 蔓延构造 FAIL) -> 113 passed
+          0 failed(orchestration 8 + gates 24 + gate/phase/status/ci commands 全回归)；独立脚本重放确认回显段与
+          automated 计数格式
+        new_tests: 5
+        status: done
+        tc_coverage: 5/5
+        verified_at: '2026-11-09T15:05:00+00:00'
+      '3':
+        evidence: RED(场景缺 strict_drift 字段) -> GREEN -> 575 passed 0 failed in 273.9s(orchestration
+          12 + anti_drift_gates 24 + commands/ 全目录)；Bash 120s 默认超时曾误判为被杀，600s 超时重跑通过
+        new_tests: 4
+        status: done
+        tc_coverage: 4/4
+        verified_at: '2026-11-09T15:20:00+00:00'
+      '4':
+        evidence: 17 passed in 33.0s(orchestration 全量：RunDriftChecks 3 + GDE 5 + PDE
+          4 + BRF 5)；brief 双挂点关键行逐字一致、20 行硬断言、backlog 计数口径过
+        new_tests: 5
+        status: done
+        tc_coverage: 5/5
+        verified_at: '2026-11-09T15:35:00+00:00'
+    status: completed
+  deliver:
+    status: completed
+  spec:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-09T14:40:45+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-09 22:40）。[F] P2 产出齐备并自检通过：design.md 5 决策、code
+      spec 3 份（7 REQ/14 SC，THEN 含 SHALL 14/14）、agent spec 3 份（13 CP）、test-plan.md
+      14 TC（P0 6/P1 8）与 SC 一一对应，6 份 YAML 解析通过。[F] Gate 1 已拍板的 4 个设计分叉原样落入 spec：默认回显不拦+--strict-drift
+      硬拦、brief 双挂点同源、skipped 全列、红线摘要四要素。[F] 已知缺陷规避两条在案：extract-proposal 按行切碎故 spec
+      引用 yaml 原文；test-plan 不引用他文件 TC-ID 字面量
+    status: completed
+  understand:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-09T14:37:10+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-09 22:36）。[F] proposal 落盘于 .fstdd/changes/2026-11-09-anti-drift-orchestration/canonical/proposals/
+      并通过 YAML 解析校验（5 what_changes / 5 scope.paths / 4 success_criteria）。[F] 4 个设计分叉按推荐值拍板：brief=status
+      --brief 与 gate brief 同源实现；拦截=默认回显不拦 + --strict-drift 硬拦；回显=人读文本 skipped 全列；红线摘要=scope
+      声明数+backlog 未闭合数+guard 状态+automated 计数。[F] 依据：ci.py:571-581 未声明 scope 老 change
+      闸2 WARN；gate.py:248-265,290-308 amend-audit/file_token 分支先 return；check-drift
+      单次实测约 10s。来源：backlog 两条 D哥 已裁决候选 [2026-11-09-gate-survival] / [2026-11-09-gate-anchor]
+    status: completed
+score_confidence: null
+status: archived
+task_type: code
+traceability:
+  spec_scenarios: 0
+  tc_cases: 0
+  test_functions: 0
+version: '3.0'

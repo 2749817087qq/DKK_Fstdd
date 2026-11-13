@@ -1,0 +1,124 @@
+# 2026-11-09-anti-drift-orchestration.yaml — Canonical Proposal (YAML-first, V2.9)
+# AI 起草、AI 修改、AI 消费。Human View 由 `fstdd canon generate` 生成。
+
+meta:
+  change_id: "2026-11-09-anti-drift-orchestration"
+  title: "反漂移编排层接入：Gate 存活强制消费 + 相位判据 brief 锚定"
+  created: "2026-11-09T14:31:33+00:00"
+  status: draft
+  version: "2.9"
+
+why:
+  problem: |
+    反漂移三道闸（v3.6.0）已把漂移对抗重心放到 CLI 机制层，但其产出仍靠人工手跑
+    `fstdd ci check-drift` 消费，暴露两个编排层缺口：
+
+    ① **Gate 存活不可观测于工作流内**。`gate approve` / `phase advance` 不消费
+    check-drift 结果——漂移（闸2 范围锁 WARN/FAIL、闸3 收尾冻结 FAIL）可以在
+    Gate 通过的瞬间潜伏进下一相位，直到下一次有人手跑 check-drift 才被发现。
+    `ci.py:253-255` 已收集 warnings/skipped/errors 清单、`:283` 已有 automated
+    （非 SKIP）计数，但没有任何调用方强制消费它们。
+
+    ② **相位判据靠模型记忆锚定**。编排层（AI 长会话）每轮需要知道「当前相位、
+    哪些 Gate 活跃、哪些约束生效」，现状 `status` 输出 60+ 行且无浓缩视图，
+    无法整段注入每轮上下文开头；反漂移依赖模型「记得」要跑命令、要守判据，
+    而长会话中的遵守度衰减正是三道闸要对抗的对象本身。
+
+  motivation: |
+    这两条来自外部模型对 DKK_Fstdd 的灰度分析甄别（2026-11-09）：该分析断言
+    「Gate 结构放大模型漂移」，核查结论为仓库机制引用准确、但把 v3.6.0 现状
+    当成了待办；真实缺口唯一——编排层接入。D哥 裁决通过 `.fstdd/backlog.md`
+    两条候选（[2026-11-09-gate-survival] / [2026-11-09-gate-anchor]）并引用
+    原文立项。本 change 只补「强制消费」与「浓缩锚定」两块编排层拼图，
+    不碰三道闸判据本身。
+
+  evidence:
+    observed_at: "2026-11-09T14:00:00+08:00"
+    observed_base_git_sha: "bd6dfe1"
+    details: |
+      读码与实测证据（2026-11-09 会话内完成，仓库根 bd6dfe1）：
+      - `fstdd ci check-drift` 单次 ~10.0s（含解释器启动 ~0.9s，归档 change）；
+        进程内直调检查函数可省启动开销，量级秒级，Gate 频率低（每相位一次）。
+      - `ci.py:12` 四态 PASS/FAIL/WARN/SKIP；`:253-255` 收集三类清单；
+        `:283` automated 计数；`:1027-1043` 已有 --json（含 gates[].items）。
+      - 4 个检查函数签名统一 `(change_dir, project_root) -> tuple[str, str]`：
+        check_claims(ci.py:763)、check_scope_creep(:565)、check_deliver_freeze(:649)、
+        check_backlog_open(:841)，可被 gate/phase 进程内 import 复用；
+        三闸聚合目前内联在 cmd_check_drift(:989-1025)，复用须先抽公共函数。
+      - `ci.py:571-581`：未声明 scope.paths 的老 change 闸2 出 WARN；
+        check_deliver_freeze 非 deliver 相位整闸 SKIP ⇒ 默认硬拦截会令存量
+        change 的 confirm/advance 大面积失败（向后兼容约束）。
+      - `gate.py` 子命令仅 approve(:247-268) / amend-audit；amend-audit 与
+        file_token 分支先 return（:248-265, :290-308）⇒ 自动检查只应挂
+        approve 主路径，否则破坏豁免语义。
+      - `status.py cmd_status(:8)` 纯只读打印 60+ 行，无 brief；
+        「红线摘要」全库无现成实现，需新定义。
+      - 无 change 时 check-drift 报「找不到 change」退出 1 ⇒ 自动挂载须
+        处理无 change 分支。
+      - 既有测试模式：monkeypatch.chdir(tmp_path) + argparse.Namespace 直调
+        cmd_* + capsys + pytest.raises(SystemExit)
+        （upstream/tests/commands/test_gate.py:87-101）；drift 类用
+        tmp_path + git init 造最小仓库（test_anti_drift_gates.py:39-53）；
+        conftest 已有 temp_project / sample_change fixtures。
+
+what_changes:
+  - description: |
+      ci.py：从 cmd_check_drift(:989-1025) 抽出公共聚合函数
+      run_drift_checks(change_dir, project_root) -> list[tuple[str, str]]
+      （三闸聚合 + backlog 检查），cmd_check_drift 改为薄封装，
+      CLI 行为、输出与退出码语义不变。
+  - description: |
+      gate.py：approve 主路径（_check_gate_order 之前）自动调用
+      run_drift_checks，回显 skipped 明细与 automated 计数（人读文本，
+      仿 _cmd_check_failures(:252-285) 风格，skipped 全列不截断）；
+      默认不拦截（confirm 退出码不变），新增 --strict-drift 透传 strict
+      语义（FAIL⇒非零退出，strict 下 WARN 亦拦）。无活跃 change 时
+      静默跳过自动检查段。amend-audit 与 file_token 分支不涉及。
+  - description: |
+      phase.py：advance 在 gate 检查（:157 前）自动调用同一段聚合回显，
+      拦截策略与 --strict-drift 与 gate approve 完全一致。
+  - description: |
+      status.py / gate.py：新增 brief 锚定视图（≤20 行）：当前相位、
+      活跃 Gate（phase_constants.py:23-30 GATE_PHASES/GATE_PHASE_ORDER
+      判 confirmed_at 缺失）、红线摘要（scope.paths 声明条数 + backlog
+      未闭合数 + guard 状态 + automated 计数）、下一步动作提示。
+      status --brief 与 gate brief 共享同一实现函数。
+  - description: |
+      upstream/tests/：新增 test_anti_drift_orchestration.py（沿用
+      tmp_path + git init 最小仓库模式）+ 适配 test_gate.py /
+      test_phase.py / test_status.py 对新增 stdout 段落的断言。
+
+scope:
+  paths:
+    - upstream/fstdd/cli/__init__.py
+    - upstream/fstdd/cli/commands/gate.py
+    - upstream/fstdd/cli/commands/phase.py
+    - upstream/fstdd/cli/commands/status.py
+    - upstream/fstdd/cli/commands/ci.py
+    - upstream/tests/
+  rationale: 测试文件因适配常新增，整目录声明防闸2 漏报爆红；__init__.py 为 BUILD 期补声明（参数注册落在该文件，2026-11-09 闸2 自查发现漏报后依「若属本 change 请补进 scope.paths」指引补录）
+
+non_goals:
+  - 不改三道闸判据本身（check_claims / check_scope_creep /
+    check_deliver_freeze / check_backlog_open 的逻辑与阈值不动）
+  - 不做 WorkBuddy hook 接入（消费侧，另行立项）
+  - 不升版本号、不改 CHANGELOG（升版另立 change 走发布收口）
+  - 不改 canon 渲染、经验库加解密与同步、token/凭据、baseline 链路
+
+capabilities:
+  new:
+    - name: "gate 自动反漂移回显"
+      description: "gate approve 主路径自动执行三闸聚合检查并回显 skipped 明细与 automated 计数；--strict-drift 时硬拦截"
+    - name: "phase advance 自动反漂移回显"
+      description: "phase advance 跨相位前自动执行同一段聚合回显，拦截策略与 gate approve 一致"
+    - name: "brief 锚定视图"
+      description: "status --brief / gate brief：≤20 行浓缩当前相位、活跃 Gate、红线摘要与 automated 计数，供编排层每轮开头注入"
+  modified:
+    - name: "ci check-drift"
+      description: "聚合逻辑抽为公共函数 run_drift_checks 供进程内复用；CLI 行为与退出码不变"
+
+success_criteria:
+  - "有 FAIL 漂移的 change 上 gate approve 退出码 0（默认不拦）且 stdout 含 FAIL 明细与 skipped 计数；--strict-drift 时退出码非 0"
+  - "正常 change 上 gate approve / phase advance 的 stdout 含 automated 计数行；既有 gate/phase/ci 测试全部通过（退出码语义不变）"
+  - "归档 change 上 gate amend-audit 输出不含自动检查段（豁免语义不破坏）"
+  - "status --brief 退出码 0、输出 ≤20 行、含当前相位/活跃 Gate/automated 计数；无 change 时自动检查段静默跳过"

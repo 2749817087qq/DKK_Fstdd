@@ -1,0 +1,30 @@
+# porcelain-path-decode agent_spec.yaml — Agent 验证规格
+
+meta:
+  task_id: "porcelain-path-decode"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd），_iter_changed_files 路径解码"
+  preconditions:
+    - "测试环境 PYTHONUTF8=1 PYTHONIOENCODING=utf-8"
+    - "tmp_path + git init 最小仓库模式（test_anti_drift_gates.py 先例）"
+
+steps:
+  - id: CP-1
+    description: "中文目录 untracked 解码且命中豁免（对应 SC-001）"
+    action: "建 .fstdd/archive/…/specs/brief 锚定视图/spec.md 形态 untracked 文件，调 check_scope_creep"
+    assertions:
+      - type: stdout_contains
+        expected: "brief 锚定视图"
+      - type: exit_code
+        expected: 0
+  - id: CP-2
+    description: "中文文件名 M 状态经 diff 解析可被 scope 匹配（对应 SC-002）"
+    action: "scope 声明中文路径文件，修改后 commit，调 check_scope_creep"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git show HEAD:upstream/fstdd/cli/commands/ci.py 强制重写（禁 git checkout --，stat 缓存坑）"

@@ -467,8 +467,10 @@ def _iter_changed_files(change_dir: Path, project_root: Path, status_filter=None
     if not sha:
         return [], "无法确定 change 起点（.fstdd.yaml 缺 baseline.base_git_sha）"
     try:
+        # core.quotepath=off：非 ASCII/含空格路径不加引号不转义（2026-11-13，
+        # porcelain 引号形态曾令豁免前缀匹配失效 —— backlog 2026-11-09-anti-drift-orchestration）
         r = subprocess.run(
-            ["git", "diff", "--name-status", sha],
+            ["git", "-c", "core.quotepath=off", "diff", "--name-status", sha],
             cwd=str(project_root),
             capture_output=True,
             text=True,
@@ -494,10 +496,14 @@ def _iter_changed_files(change_dir: Path, project_root: Path, status_filter=None
             continue
         files.append((status, path))
 
-    # 补充未跟踪的新文件（git diff 不显示 untracked）
+    # 补充未跟踪的新文件（git diff 不显示 untracked）。
+    # porcelain=v1 -z：NUL 分隔且不转义不加引号（core.quotepath=off），
+    # 是 git 机器解析的唯一无歧义形态 —— 按 line[3:] 切行会原样保留
+    # 引号与 \ooo 转义，令豁免前缀匹配失效（2026-11-13 实测）。
     try:
         r2 = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=all"],
+            ["git", "-c", "core.quotepath=off", "status", "--porcelain=v1",
+             "-z", "--untracked-files=all"],
             cwd=str(project_root),
             capture_output=True,
             text=True,
@@ -507,10 +513,10 @@ def _iter_changed_files(change_dir: Path, project_root: Path, status_filter=None
         )
         if r2.returncode == 0:
             seen = {p for _s, p in files}
-            for line in (r2.stdout or "").splitlines():
-                if not line.startswith("?? "):
+            for entry in (r2.stdout or "").split("\x00"):
+                if len(entry) < 4 or not entry.startswith("?? "):
                     continue
-                path = line[3:].strip().replace("\\", "/")
+                path = entry[3:].strip().replace("\\", "/")
                 if not path or path in seen:
                     continue
                 if status_filter and "A" not in status_filter:
@@ -570,7 +576,7 @@ def check_scope_creep(change_dir: Path, project_root: Path) -> tuple[str, str]:
     - 已声明 + 在范围内 -> PASS
     - 未声明          -> WARN（老 change 不爆红）
     """
-    from .guard import _load_change_scope, _is_in_change_scope
+    from .guard import _load_change_scope, _is_in_change_scope, _load_change_exempt
 
     raw_patterns = _load_change_scope(change_dir)
     if not raw_patterns:
@@ -588,6 +594,17 @@ def check_scope_creep(change_dir: Path, project_root: Path) -> tuple[str, str]:
         msg = "(b) 范围锁未生效：scope.paths 全部无效"
         return ("WARN", msg + ("；" + "；".join(notes) if notes else ""))
 
+    # scope.exempt 显式申报段（anti-drift-orchestration 2026-11-13）：
+    # 「会出现在 diff 里但不属本 change」的路径由 proposal 诚实申报；
+    # 判定是减法（FAIL/WARN 阈值不变），命中项在 message 单列留痕 ——
+    # 对齐闸3 ALLOW_LATE_CHANGE 的「显式申报 + 留痕」先例，不是静默放水。
+    exempt_raw = _load_change_exempt(change_dir)
+    exempt_patterns, exempt_dropped = _sanitize_scope_patterns(exempt_raw)
+    if exempt_dropped:
+        notes.append(
+            f"scope.exempt 已剔除含 .. 的 pattern {len(exempt_dropped)} 条"
+            f"（{'、'.join(exempt_dropped[:3])}）")
+
     broad = _is_scope_too_broad(patterns)
     if broad:
         notes.append(f"scope 过宽（{'、'.join(broad)}）—— 建议收窄到具体文件或子目录")
@@ -598,11 +615,24 @@ def check_scope_creep(change_dir: Path, project_root: Path) -> tuple[str, str]:
         return ("WARN", msg + ("；" + "；".join(notes) if notes else ""))
 
     out_of_scope = []
+    exempt_hits = []
     for _status, path in changed:
         if _is_scope_exempt(path):
             continue
-        if not _is_in_change_scope(project_root, path, patterns):
-            out_of_scope.append(path)
+        if _is_in_change_scope(project_root, path, patterns):
+            continue
+        if exempt_patterns and _is_in_change_scope(project_root, path, exempt_patterns):
+            exempt_hits.append(path)
+            continue
+        out_of_scope.append(path)
+
+    exempt_note = ""
+    if exempt_hits:
+        head_e = "、".join(exempt_hits[:5])
+        more_e = f" 等 {len(exempt_hits)} 个" if len(exempt_hits) > 5 else ""
+        exempt_note = (
+            f"；另 {len(exempt_hits)} 项命中 scope.exempt 申报段（未计入越界）: "
+            f"{head_e}{more_e}")
 
     if out_of_scope:
         head = "、".join(out_of_scope[:5])
@@ -611,13 +641,13 @@ def check_scope_creep(change_dir: Path, project_root: Path) -> tuple[str, str]:
             f"(b) 范围蔓延：{len(out_of_scope)} 个文件不在本 change 声明范围内"
             f"（{head}{more}）—— 若属本 change 请补进 scope.paths，否则移出本次改动"
         )
-        return ("FAIL", msg + ("；" + "；".join(notes) if notes else ""))
+        return ("FAIL", msg + exempt_note + ("；" + "；".join(notes) if notes else ""))
 
     msg = (
         f"(b) 文件变更在声明范围内（{len(patterns)} 条 scope.paths，"
         f"{len(changed)} 个改动文件）"
     )
-    return ("PASS", msg + ("；" + "；".join(notes) if notes else ""))
+    return ("PASS", msg + exempt_note + ("；" + "；".join(notes) if notes else ""))
 
 
 # ── DELIVER 冻结 / 断言核实 / backlog（anti-drift-gates）──────────
@@ -965,25 +995,19 @@ def _scan_gate_evidence_tags(change_dir: Path):
     return missing
 
 
-def cmd_check_drift(args: argparse.Namespace) -> None:
-    """`ci check-drift` —— 反漂移三闸聚合报告。
+def run_drift_checks(change_dir, project_root, strict: bool = False):
+    """反漂移三闸聚合（进程内复用入口，供 gate/phase/status 消费）。
 
-    闸1 断言证据：commit 版本号核实 + Gate evidence 是否带事实标签
-    闸2 范围锁：实际 diff 与 scope.paths 比对
-    闸3 收尾冻结：deliver 相位禁新增源文件 + backlog 未闭合项
+    返回 ``[(gate_label, status, items), ...]``，items 为
+    ``[{"name","status","message"}, ...]``；``change_dir`` 为 ``None``
+    （无活跃 change）时返回 ``[]``，由调用方决定静默跳过。
 
-    退出码：任一闸 FAIL ⇒ 1；`--strict` 时任一闸 WARN 亦 ⇒ 1；否则 0。
+    ``strict`` 语义与 ``ci check-drift --strict`` 一致：闸2 WARN 升格 FAIL。
+    本函数只做纯计算，不打印、不退出；退出判定（FAIL，或 strict 下 WARN）
+    由调用方按返回的 summary 自行计算。
     """
-    from ..finder import find_change_dir
-
-    project_root = Path.cwd()
-    change_dir = find_change_dir(getattr(args, "name", None), project_root, include_archive=True)
     if change_dir is None:
-        print(f" 找不到 change: {getattr(args, 'name', None) or '(无)'}")
-        sys.exit(1)
-
-    strict = bool(getattr(args, "strict", False))
-    as_json = bool(getattr(args, "json", False))
+        return []
 
     # ── 闸1：断言证据 ──
     claims_status, claims_msg = check_claims(change_dir, project_root)
@@ -1022,7 +1046,74 @@ def cmd_check_drift(args: argparse.Namespace) -> None:
             return "SKIP"
         return "PASS"
 
-    summary = [(label, _gate_status(items), items) for label, items in gates]
+    return [(label, _gate_status(items), items) for label, items in gates]
+
+
+#: 自动回显段固定标题（gate/phase 同源锚定，测试断言与编排层定位用）。
+DRIFT_ECHO_TITLE = "反漂移检查（自动）"
+
+
+def format_drift_summary(summary) -> str:
+    """把 run_drift_checks 的 summary 渲染为人读回显段（gate/phase 同源）。
+
+    空 summary（无活跃 change）返回空串 —— 调用方据此静默跳过。
+    非 PASS 项明细全列不截断；末行给 automated 计数（非 SKIP / 总数）。
+    """
+    if not summary:
+        return ""
+    symbol = {"PASS": "✓", "FAIL": "✗", "WARN": "⚠", "SKIP": "→"}
+    lines = ["", f"  {DRIFT_ECHO_TITLE}", f"  {'─' * 44}"]
+    total = fail = warn = skip = 0
+    for _label, st, items in summary:
+        for it in items:
+            total += 1
+            s = it["status"]
+            if s == "FAIL":
+                fail += 1
+            elif s == "WARN":
+                warn += 1
+            elif s == "SKIP":
+                skip += 1
+        lines.append(f"  {symbol.get(st, '?')} {_label}: {st}")
+        for it in items:
+            if it["status"] != "PASS":
+                lines.append(f"      [{it['status']}] {it['message']}")
+    lines.append(f"  {'─' * 44}")
+    lines.append(
+        f"  自动化检查覆盖 {total - skip}/{total}"
+        f"（FAIL {fail} / WARN {warn} / SKIP {skip}）"
+    )
+    return "\n".join(lines)
+
+
+def drift_exit_needed(summary, strict: bool = False) -> bool:
+    """check-drift 同源退出判定：FAIL ⇒ True；strict 下 WARN 亦 True。"""
+    has_fail = any(st == "FAIL" for _l, st, _i in summary)
+    has_warn = any(st == "WARN" for _l, st, _i in summary)
+    return has_fail or (strict and has_warn)
+
+
+def cmd_check_drift(args: argparse.Namespace) -> None:
+    """`ci check-drift` —— 反漂移三闸聚合报告。
+
+    闸1 断言证据：commit 版本号核实 + Gate evidence 是否带事实标签
+    闸2 范围锁：实际 diff 与 scope.paths 比对
+    闸3 收尾冻结：deliver 相位禁新增源文件 + backlog 未闭合项
+
+    退出码：任一闸 FAIL ⇒ 1；`--strict` 时任一闸 WARN 亦 ⇒ 1；否则 0。
+    """
+    from ..finder import find_change_dir
+
+    project_root = Path.cwd()
+    change_dir = find_change_dir(getattr(args, "name", None), project_root, include_archive=True)
+    if change_dir is None:
+        print(f" 找不到 change: {getattr(args, 'name', None) or '(无)'}")
+        sys.exit(1)
+
+    strict = bool(getattr(args, "strict", False))
+    as_json = bool(getattr(args, "json", False))
+
+    summary = run_drift_checks(change_dir, project_root, strict=strict)
 
     if as_json:
         print(json.dumps(
@@ -1053,9 +1144,7 @@ def cmd_check_drift(args: argparse.Namespace) -> None:
                 print(f"      [{item['status']}] {item['message']}")
         print(f"  {'─' * 56}")
 
-    has_fail = any(st == "FAIL" for _l, st, _i in summary)
-    has_warn = any(st == "WARN" for _l, st, _i in summary)
-    if has_fail or (strict and has_warn):
+    if drift_exit_needed(summary, strict=strict):
         sys.exit(1)
 
 

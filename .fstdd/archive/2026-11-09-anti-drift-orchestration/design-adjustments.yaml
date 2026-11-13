@@ -1,0 +1,28 @@
+# design-adjustments.yaml — 设计调整汇总（C6）
+# change: 2026-11-09-anti-drift-orchestration
+
+adjustments:
+  - id: DA-01
+    source: "test-plan.md TC-GDE-002/003 原场景设想"
+    original: "以 deliver 冻结构造 FAIL 漂移（build.confirmed_at 反查 + 新增 upstream/ 文件）"
+    actual: "改用闸2 范围蔓延构造：scope.paths 只声明 ci.py，提交 guard.py 越界改动"
+    reason: "已确认 Gate 的 approve 走幂等 early-return（gate.py:306-308），发生在自动段插入点之前；若预设 build.confirmed_at 供冻结构造，gate=3 又会幂等短路 —— 两条路径都到不了自动段"
+    impact: "仅测试场景层调整；被测行为与 spec 断言不变（RED 首轮 3 failed 后修正，GREEN 后回归全绿）"
+  - id: DA-02
+    source: "design.md Architecture 图"
+    original: "phase advance 的 --strict-drift 硬拦与回显一起插在 gate 检查前"
+    actual: "回显插在既有校验前；硬拦移至全部既有校验通过后、dry_run_preview/推进动作前"
+    reason: "spec phase-drift-echo SC-004 要求既有拒绝语义优先 —— 若 strict 拦截在 Gate 未确认检查之前触发，既有拒绝信息（需要 Gate 2 确认）会被替换为 strict 拦截信息"
+    impact: "实现顺序细化，行为完全满足 spec（TC-PDE-004 双变体验证既有拒绝信息与退出码不变）"
+  - id: DA-03
+    source: "proposal.yaml scope.paths"
+    original: "5 条（未含 cli/__init__.py）"
+    actual: "6 条（BUILD 期补录 upstream/fstdd/cli/__init__.py）"
+    reason: "--strict-drift 与 brief 子命令的 argparse 参数注册落在该文件，闸2 自查发现漏报后依其自带指引「若属本 change 请补进 scope.paths」补录；canon generate 已重生成 proposal.md（source_hash bd5395bff9fc0ad8）"
+    impact: "闸2 对 __init__.py 的 FAIL 消除；无范围外扩（该文件改动本就是本 change 产物）"
+  - id: DA-04
+    source: "design.md Architecture 图（评审 DA：test-reviewer）"
+    original: "架构图将 --strict-drift 硬拦统一画在 run_drift_checks 之后，未区分两侧插入点"
+    actual: "gate 侧：硬拦在 gate-order 校验之前（drift 错误优先，用户显式指定 gate 的路径）；phase 侧：硬拦在全部既有校验之后、推进动作前（既有拒绝优先，落实 SC-004）"
+    reason: "phase 侧为落实 SC-004「既有拒绝语义优先」的必要细化；gate 侧 approve 由用户显式指定 gate 编号，drift 错误优先可接受 —— 两侧不对称是 deliberate choice，需在 design 层面留痕"
+    impact: "行为不变（TC-GDE-003/TC-PDE-004 分别守卫两侧语义）；文档与实现对齐"

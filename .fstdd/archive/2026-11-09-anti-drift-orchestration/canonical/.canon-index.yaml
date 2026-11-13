@@ -1,0 +1,9 @@
+designs: {}
+proposals:
+  2026-11-09-anti-drift-orchestration: proposals/2026-11-09-anti-drift-orchestration.yaml
+specs:
+  agent:
+    2026-11-09-anti-drift-orchestration: specs/agent/2026-11-09-anti-drift-orchestration.yaml
+  code:
+    2026-11-09-anti-drift-orchestration: specs/code/2026-11-09-anti-drift-orchestration.yaml
+version: '2.9'

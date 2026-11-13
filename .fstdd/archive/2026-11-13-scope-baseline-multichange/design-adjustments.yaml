@@ -1,0 +1,28 @@
+# design-adjustments.yaml — 设计调整汇总（C6）
+# change: 2026-11-13-scope-baseline-multichange
+
+adjustments:
+  - id: DA-01
+    source: "test-plan.md TC-EXMP-002/003/004 creep 文件路径"
+    original: "docs/notes.md 作为越界文件"
+    actual: "other-creep.txt（仓库根新文件）"
+    reason: "docs/ 在 SCOPE_EXEMPT_PREFIXES 流程豁免白名单内（ci.py:425），用它构造越界恒 PASS —— 首轮 3 failed 的根因之一"
+    impact: "测试场景层修正；被测行为不变"
+  - id: DA-02
+    source: "test-plan.md TC-BSRF-002 回退构造"
+    original: "--to 指向 HEAD~2"
+    actual: "--to 指向 HEAD~3（c0）"
+    reason: "commit 链 c1(old)→c2→scaffold 下 HEAD~2 恰为 old 自身，merge-base --is-ancestor(old, old)=真 ⇒ refresh 成功而非拒绝 —— 链上少一环"
+    impact: "测试场景层修正；前移校验逻辑本身正确"
+  - id: DA-03
+    source: "proposal what_changes#3 落点"
+    original: "实现为独立命令函数 cmd_baseline（测试直调）"
+    actual: "接入既有 _dispatch 分派表（handlers 字典加 refresh），测试调 _dispatch"
+    reason: "baseline.py 的既有入口范式是 _dispatch 统一分派 + sys.exit(rc)（与 knowledge/bootcamp 同范式）；新子命令照既有结构落位"
+    impact: "入口形态对齐仓库惯例；行为满足 spec"
+  - id: DA-04
+    source: "proposal scope.paths / exempt"
+    original: "paths 5 条（无 exempt 段）"
+    actual: "paths 7 条（补 guard.py/baseline.py）+ exempt 6 条（上 change 遗留申报）"
+    reason: "BUILD 期闸2 自查依其自带指引辨析：guard.py/baseline.py 属本 change 落点补进 paths；gate/phase/status 三模块与根 canonical/specs/knowledge 的改动属 anti-drift-orchestration 遗留，入 exempt 申报。canon generate 重生成（source_hash 0d0226586ac768c5）"
+    impact: "闸2 FAIL→PASS（13 项单列留痕）；scope.exempt 能力首次真实应用并验证"

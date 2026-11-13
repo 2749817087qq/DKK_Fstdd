@@ -1,6 +1,6 @@
 edges: []
 graph_version: '1.2'
-last_merged: '2026-11-03T11:59:27+00:00'
+last_merged: '2026-11-13T06:32:36+00:00'
 nodes:
 - category: process_deviation
   cross_project_count: 1
@@ -1976,7 +1976,7 @@ nodes:
   title: tooling
   type: failure_pattern
 - category: operations
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: 同步/镜像类钩子失败时 exit 0 且不上报告警 —— push 报成功，失败静默腐烂，直到有人偶然查看日志才发现
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -1986,7 +1986,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -2005,7 +2005,7 @@ nodes:
   title: 同步/镜像类钩子失败时 exit 0 且不上报告警 —— push 报成功，失败静默腐烂，直到有人偶然查看日志才发现
   type: failure_pattern
 - category: database
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: SCHEMA 里声明了 FOREIGN KEY，但连接从未开启 PRAGMA foreign_keys —— 约束形同虚设，脏数据静默写入
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -2015,7 +2015,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -2034,7 +2034,7 @@ nodes:
   title: SCHEMA 里声明了 FOREIGN KEY，但连接从未开启 PRAGMA foreign_keys —— 约束形同虚设，脏数据静默写入
   type: failure_pattern
 - category: database
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: 多列 INSERT 的列与占位符错位一格，两个字段的值互换 —— 测试全绿，因为断言只覆盖了其中少数几个字段
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -2044,7 +2044,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -2063,7 +2063,7 @@ nodes:
   title: 多列 INSERT 的列与占位符错位一格，两个字段的值互换 —— 测试全绿，因为断言只覆盖了其中少数几个字段
   type: failure_pattern
 - category: testing
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: defense in depth 的第二层防线天然不可观测 —— 上层校验拦住后，底层的开关开没开，变异测试也测不出来
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -2073,7 +2073,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -2089,7 +2089,7 @@ nodes:
   title: defense in depth 的第二层防线天然不可观测 —— 上层校验拦住后，底层的开关开没开，变异测试也测不出来
   type: failure_pattern
 - category: design
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: 收紧权限时一刀切禁止，摧毁了数据形态完全相同、无法区分的既有合法工作流
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -2099,7 +2099,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -2116,7 +2116,7 @@ nodes:
   title: 收紧权限时一刀切禁止，摧毁了数据形态完全相同、无法区分的既有合法工作流
   type: failure_pattern
 - category: security
-  cross_project_count: 24
+  cross_project_count: 27
   deprecated: false
   description: 流程框架把运行期凭据写在要入库的目录里，导致令牌随过程产物被推到公开仓库
   first_seen_at: '2026-10-03T08:33:04+00:00'
@@ -2126,7 +2126,7 @@ nodes:
   last_synced_at: '2026-10-03T08:33:04+00:00'
   metrics:
     last_seen: ''
-    occurrence_count: 24
+    occurrence_count: 27
     severity_trend: stable
   projects:
   - stdd
@@ -7693,6 +7693,630 @@ nodes:
   description: ''
   fix_template_refs: []
   id: KG-404
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: ''
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-405
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: ''
+  type: failure_pattern
+- category: runtime_pitfall
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-406
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: runtime_pitfall
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-407
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: test
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-408
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: test
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-409
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: process
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-410
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-411
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: testing
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-412
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: testing
+  type: failure_pattern
+- category: code
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-413
+  metrics:
+    last_seen: ''
+    occurrence_count: 3
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: code
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-414
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: process
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-415
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-416
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-417
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: ''
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-418
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: ''
+  type: failure_pattern
+- category: runtime_pitfall
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-419
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: runtime_pitfall
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-420
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: test
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-421
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: test
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-422
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: process
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-423
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-424
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: testing
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-425
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: testing
+  type: failure_pattern
+- category: code
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-426
+  metrics:
+    last_seen: ''
+    occurrence_count: 3
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: code
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-427
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: process
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-428
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-429
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-430
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: ''
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-431
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: ''
+  type: failure_pattern
+- category: runtime_pitfall
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-432
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: runtime_pitfall
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-433
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: test
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-434
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: test
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-435
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: process
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-436
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: tooling
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-437
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: testing
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-438
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: testing
+  type: failure_pattern
+- category: code
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-439
+  metrics:
+    last_seen: ''
+    occurrence_count: 3
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: code
+  type: failure_pattern
+- category: process
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-440
+  metrics:
+    last_seen: ''
+    occurrence_count: 2
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: medium
+  tags: []
+  title: process
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-441
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: design
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-442
+  metrics:
+    last_seen: ''
+    occurrence_count: 1
+    severity_trend: stable
+  projects:
+  - stdd
+  root_cause: ''
+  severity: high
+  tags: []
+  title: design
+  type: failure_pattern
+- category: tooling
+  cross_project_count: 1
+  description: ''
+  fix_template_refs: []
+  id: KG-443
   metrics:
     last_seen: ''
     occurrence_count: 1

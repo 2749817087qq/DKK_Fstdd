@@ -1,0 +1,48 @@
+# phase-drift-echo agent_spec.yaml — Agent 验证规格
+
+meta:
+  task_id: "phase-drift-echo"
+  change_id: "2026-11-09-anti-drift-orchestration"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd），phase advance 自动反漂移回显"
+  preconditions:
+    - "仓库根可执行 upstream/bin/fstdd"
+    - "测试运行须 PYTHONUTF8=1 PYTHONIOENCODING=utf-8"
+
+steps:
+  - id: CP-1
+    description: "正常推进默认回显（对应 SC-001）"
+    action: "tmp_path 造可推进 change，直调 cmd_phase advance，capsys 断言"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "反漂移检查（自动）"
+      - type: stdout_contains
+        expected: "自动化检查覆盖"
+  - id: CP-2
+    description: "FAIL 漂移默认不拦（对应 SC-002）"
+    action: "构造 FAIL 漂移 change，advance 默认参数"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "FAIL"
+  - id: CP-3
+    description: "--strict-drift 硬拦且相位不推进（对应 SC-003）"
+    action: "同 CP-2 change，advance --strict-drift；断言 .fstdd.yaml current_phase 不变"
+    assertions:
+      - type: exit_code
+        expected: 1
+  - id: CP-4
+    description: "gate 未确认时既有拒绝语义不变（对应 SC-004）"
+    action: "构造 gate 相位未 confirmed_at 的 change，advance 与 advance --strict-drift"
+    assertions:
+      - type: exit_code
+        expected: 1
+      - type: stdout_contains
+        expected: "未确认"
+
+rollback:
+  steps:
+    - "git show HEAD:upstream/fstdd/cli/commands/phase.py 强制重写（禁 git checkout --）"

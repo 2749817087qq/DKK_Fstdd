@@ -1,0 +1,39 @@
+# scope-exempt-declare spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+
+meta:
+  capability: "scope.exempt 显式豁免"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  created: "2026-11-12T18:55:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "proposal 声明 scope.exempt 后，命中文件从闸2 FAIL 集合移除并在 message 中单列申报段"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "proposal.yaml what_changes#2；闸3 ALLOW_LATE_CHANGE 留痕先例（显式申报 + 回显可见）"
+        given: "change 声明 scope.paths=[A] 且 scope.exempt=[B]，工作区同时改了 A 与 B"
+        when: "执行 check_scope_creep"
+        then: "退出判定 SHALL 仅由 A 的命中情况决定（B 不计 FAIL），message SHALL 尾部单列「另 N 项命中 scope.exempt 申报段（不计 FAIL）」并附 B 的路径"
+      - id: SC-002
+        confidence: high
+        evidence: "proposal.yaml non_goals#1：exempt 是减法不是放水——未命中 exempt 的越界文件判定不变"
+        given: "同 SC-001 的 change，工作区额外改了既不在 scope 也不在 exempt 的 C"
+        when: "执行 check_scope_creep"
+        then: "C SHALL 照常计入越界（FAIL），B 仍单列"
+      - id: SC-003
+        confidence: high
+        evidence: "design.md Decision 2：exempt 缺段返回空表、无告警——与 scope 未声明（WARN 档）语义区分"
+        given: "proposal 未声明 scope.exempt（scope.paths 照常声明）"
+        when: "执行 check_scope_creep"
+        then: "行为 SHALL 与改动前逐字一致（无单列段、无新增告警、判定不变）"
+  - id: REQ-002
+    description: "exempt 段的清洗与匹配复用既有安全入口"
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "design.md Decision 4：EXP-2026-0027 路径穿越教训——新读入口必须走同一清洗事实源（_sanitize_scope_patterns 拒绝 ..）"
+        given: "scope.exempt 列表含一个带 .. 的路径与一个合法路径"
+        when: "执行 check_scope_creep"
+        then: "含 .. 的条目 SHALL 被剔除（不匹配任何文件），合法条目 SHALL 正常豁免"

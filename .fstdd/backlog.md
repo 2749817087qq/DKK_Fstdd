@@ -9,6 +9,12 @@
 
 ## 未处理
 
+^- [x] [2026-11-09-anti-drift-orchestration]（已由 2026-11-13-scope-baseline-multichange 修掉：porcelain=v1 -z + core.quotepath=off，NUL 切分免疫引号/转义） `_iter_changed_files` 未处理 `git status --porcelain` 对非 ASCII 路径的**引号包裹与八进制转义**（core.quotepath 默认 on）⇒ 含中文/空格路径的文件逃过 SCOPE_EXEMPT_PREFIXES 豁免判定（`.fstdd/changes/…/specs/brief 锚定视图/spec.md` 被当成 `".fstdd/changes/…"` 判范围蔓延，实测 2026-11-09 本 change 闸2 自查）—— 修法：git status 加 `-c core.quotepath=off` 或对 porcelain 输出去引号+unicode_escape 解码（发现于 BUILD）—— 另立 change 修解析
+^- [x] [2026-11-09-anti-drift-orchestration]（已由 2026-11-13-scope-baseline-multichange 组合闭环：scope.exempt 显式申报 + baseline refresh 前移工具；commit 政策仍待定但收口噪声已归零） **工作区累积多 change 未提交改动会让闸2 对后续 change 误报蔓延**：`skills/` 与 `.fstdd/skills/` 不在 SCOPE_EXEMPT_PREFIXES，早前 change（如 reits-research SKILL.md）交付后未 commit，下一 change 的闸2 自查恒 FAIL（实测 2026-11-09）。本机「不擅自 commit」策略与闸2 假设「工作区只含当前 change 改动」冲突 —— 建议：a) DELIVER 收口后允许 commit；或 b) 闸2 支持基线后多 change 归属判定（发现于 BUILD）—— 需 D哥 定策略
+
+- [x] [2026-11-09-gate-survival]（已由 2026-11-09-anti-drift-orchestration 修掉：gate approve/phase advance 自动回显 + --strict-drift） `ci check-drift` 已按 PASS/FAIL/WARN/SKIP 四态输出并收集 skipped 清单与 automated 计数（`upstream/fstdd/cli/commands/ci.py:12,253-255,283`），但消费方仍是人工——编排层（`gate confirm` / `phase advance` / WorkBuddy hook）没有在关键轮次强制自动跑并回显 skipped 明细，「Gate 是否存活」在工作流内不可观测（发现于灰度评估·外部分析甄别）—— 评估在 gate confirm 与 phase advance 前自动执行 `check-drift --json` 并回显 skipped，或挂 WorkBuddy hook
+- [x] [2026-11-09-gate-anchor]（已由 2026-11-09-anti-drift-orchestration 修掉：status --brief / gate brief 同源 ≤20 行） P3 长会话中模型主动执行检查（pytest / ci）的频次衰减，`status` 输出未把当前相位活跃判据浓缩为短文本供每轮开头注入；Gate 2/3 的 CLI 门虽不依赖模型记忆，但闸的触发依赖模型先「想起」要跑命令（发现于灰度评估·外部分析甄别）—— 评估给 `status`/`gate` 加 brief 输出（当前相位 + 活跃 Gate + 红线摘要 ≤20 行）供编排层每轮注入
+
 - [ ] [2026-10-31] **`git checkout --` 对「被外部改坏但 size/mtime 未变」的文件会静默跳过** —— 实测 `tests/test_installation_id_traceability.py` 被 null 填充（3767 字节里 2897 个 `\x00`，从 offset 870 起连续填充），`git status` **无输出**、`git checkout --` **无效**（git 按 stat 缓存认为「无修改」），只能 `git show <commit>:<path>` 取 blob 再 `write_bytes` 强制重写才恢复。后果：pytest 报 `SyntaxError: source code string cannot contain null bytes` ⇒ **整个全量门禁收集失败**（只跑出 1 个 testcase）。建议给 `ci check-failures` 加一项「源码文件 null bytes 扫描」（发现于 BUILD）
 
 - [ ] [2026-10-31-share-scp-tar-packing] **SC-03 未达标**：tar 打包后真实链路 **54s**（目标 <30s；改前 319s = 5m19s）。差距来自 5 次 ssh 往返（可达性 / 目录可写 / mkdir / 解包 / 数量校验，每次 2-5s）+ 112 文件的脱敏处理。进一步优化空间：① 合并 ssh 往返（一次连接跑多命令）② 脱敏并行化 ③ 已知可用时跳过可达性探测。核心目标（消除 timeout 假失败）已达成 —— 54s 远低于任何合理 timeout（发现于 BUILD）

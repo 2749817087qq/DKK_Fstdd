@@ -5,12 +5,86 @@ from pathlib import Path
 import yaml
 
 
+def render_brief(change_dir: Path, state: dict, project_root: Path) -> str:
+    """浓缩锚定视图（≤20 行）：当前相位 + 活跃 Gate + 红线摘要 + 下一步提示。
+
+    status --brief 与 gate brief 的同源实现（anti-drift-orchestration, 2026-11-09）。
+    供编排层每轮上下文开头注入，不要求模型记忆任何相位状态。
+    """
+    from .phase_constants import GATE_PHASE_ORDER
+    from .ci import run_drift_checks
+    from .guard import _load_change_scope
+
+    phase_labels = {
+        "understand": "P1 UNDERSTAND", "spec": "P2 SPEC",
+        "build": "P3 BUILD", "deliver": "P4 DELIVER",
+    }
+    current = state.get("current_phase", "unknown")
+    phases = state.get("phases") or {}
+
+    lines = [
+        f"  [brief] {state.get('change_id', change_dir.name)}",
+        f"  当前相位: {current}（{phase_labels.get(current, '?')}）",
+    ]
+    active = "全部 Gate 已确认"
+    for ph in GATE_PHASE_ORDER:
+        if not (phases.get(ph) or {}).get("confirmed_at"):
+            active = f"{ph} 未确认"
+            break
+    lines.append(f"  活跃 Gate: {active}")
+
+    # ── 红线摘要（四要素，anti-drift-orchestration 新定义）──
+    lines.append("  红线摘要:")
+    declared = _load_change_scope(change_dir)
+    scope_desc = (f"{len(declared)} 条已声明" if declared
+                  else "未声明（闸2 WARN 档）")
+    lines.append(f"    scope.paths: {scope_desc}")
+    backlog = project_root / ".fstdd" / "backlog.md"
+    open_count = 0
+    if backlog.exists():
+        open_count = sum(
+            1 for ln in backlog.read_text(encoding="utf-8").splitlines()
+            if ln.strip().startswith("- [ ]"))
+    lines.append(f"    backlog 未闭合: {open_count}")
+    import io
+    from contextlib import redirect_stdout
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        _show_guard_status(project_root)
+    guard_out = buf.getvalue().strip().splitlines()
+    lines.append(f"    guard: {guard_out[0].strip() if guard_out else '未知'}")
+    summary = run_drift_checks(change_dir, project_root)
+    total = sum(len(items) for _l, _st, items in summary)
+    skip = sum(1 for _l, _st, items in summary
+               for it in items if it["status"] == "SKIP")
+    lines.append(f"    自动化检查覆盖: {total - skip}/{total}")
+    lines.append("  下一步: " + {
+        "understand": "Gate 1 确认后进 SPEC",
+        "spec": "Gate 2 确认后进 BUILD",
+        "build": "完成切片证据链 + test-report 后 phase advance",
+        "deliver": "fstdd archive 归档交付",
+    }.get(current, "检查 status 完整输出"))
+    return "\n".join(lines)
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     from ..finder import find_change_dir
 
     project_root = Path.cwd()
 
     change_dir = find_change_dir(args.name, project_root, include_archive=True)
+
+    # anti-drift-orchestration（2026-11-09）：--brief 浓缩锚定视图。
+    # 无 change 时退出 0 并明示状态（brief 是只读探针，不沿用默认分支的 exit 1）。
+    if getattr(args, "brief", False):
+        if change_dir is None or not (change_dir / ".fstdd.yaml").exists():
+            print(" 无活跃 change")
+            return
+        state = yaml.safe_load(
+            (change_dir / ".fstdd.yaml").read_text(encoding="utf-8")) or {}
+        print(render_brief(change_dir, state, project_root))
+        return
+
     if change_dir is None:
         print(f" 找不到 change: {args.name or '(无)'}")
         sys.exit(1)

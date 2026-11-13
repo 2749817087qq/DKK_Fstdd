@@ -1,0 +1,39 @@
+# phase-drift-echo spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+
+meta:
+  capability: "phase advance 自动反漂移回显"
+  change_id: "2026-11-09-anti-drift-orchestration"
+  created: "2026-11-09T14:45:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "phase advance 在 gate 相位检查前自动执行同一段聚合回显，拦截策略与 gate approve 完全一致"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "proposal.yaml what_changes#3；与 gate-drift-echo SC-001 同源实现（共享 run_drift_checks 与回显函数）"
+        given: "活跃 change 处于可推进相位且无 FAIL 级漂移"
+        when: "执行 phase advance（默认）"
+        then: "命令 SHALL 以退出码 0 成功推进，且 stdout SHALL 包含「反漂移检查（自动）」段落与 automated 计数"
+      - id: SC-002
+        confidence: high
+        evidence: "proposal.yaml what_changes#3；Gate 1 拍板：默认回显不拦截，与 gate approve 策略完全一致"
+        given: "change 存在 FAIL 级漂移"
+        when: "执行 phase advance（默认）"
+        then: "命令 SHALL 仍按既有推进逻辑成功（退出码 0），stdout SHALL 含 FAIL 明细与 skipped 计数"
+      - id: SC-003
+        confidence: high
+        evidence: "proposal.yaml what_changes#3；--strict-drift 语义与 gate approve 一致（design.md Decision 3）"
+        given: "与 SC-002 相同的 FAIL 漂移 change"
+        when: "执行 phase advance --strict-drift"
+        then: "命令 SHALL 以非零退出码失败且相位 SHALL NOT 推进（current_phase 不变）"
+  - id: REQ-002
+    description: "advance 既有拒绝语义不因自动检查段改变"
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "phase.py:160-170 gate 相位未 confirmed_at 拒绝、:174-193 build→deliver 证据链检查为既有守卫，自动段不得遮挡或改变其退出码"
+        given: "change 的当前 Gate 相位未 confirmed_at"
+        when: "执行 phase advance（含 --strict-drift 变体）"
+        then: "命令 SHALL 以既有的拒绝信息与退出码失败（自动检查段可先回显，但 SHALL NOT 改变既有退出判定）"

@@ -22,6 +22,8 @@ proposals:
   2026-10-11-share-hardening-audit-fixes: proposals/2026-10-11-share-hardening-audit-fixes.yaml
   2026-10-12-canon-merge-command: proposals/2026-10-12-canon-merge-command.yaml
   2026-10-12-test-teardown-resilience: proposals/2026-10-12-test-teardown-resilience.yaml
+  2026-11-09-anti-drift-orchestration: proposals/2026-11-09-anti-drift-orchestration.yaml
+  2026-11-13-scope-baseline-multichange: proposals/2026-11-13-scope-baseline-multichange.yaml
 specs:
   agent:
     2026-09-19-notices-authenticity-gate: specs/agent/2026-09-19-notices-authenticity-gate.yaml
@@ -41,6 +43,8 @@ specs:
     2026-10-11-share-hardening-audit-fixes: specs/agent/2026-10-11-share-hardening-audit-fixes.yaml
     2026-10-12-canon-merge-command: specs/agent/2026-10-12-canon-merge-command.yaml
     2026-10-12-test-teardown-resilience: specs/agent/2026-10-12-test-teardown-resilience.yaml
+    2026-11-09-anti-drift-orchestration: specs/agent/2026-11-09-anti-drift-orchestration.yaml
+    2026-11-13-scope-baseline-multichange: specs/agent/2026-11-13-scope-baseline-multichange.yaml
     inbox-api-only-write: specs/agent/inbox-api-only-write.yaml
     inbox-deploy: specs/agent/inbox-deploy.yaml
   code:
@@ -57,6 +61,8 @@ specs:
     2026-10-11-share-hardening-audit-fixes: specs/code/2026-10-11-share-hardening-audit-fixes.yaml
     archive-state-consistency: specs/code/archive-state-consistency.yaml
     audit-errata: specs/code/audit-errata.yaml
+    baseline refresh: specs/code/baseline refresh.yaml
+    brief 锚定视图: specs/code/brief 锚定视图.yaml
     build-quality-verification: specs/code/build-quality-verification.yaml
     canon-merge-automation: specs/code/canon-merge-automation.yaml
     canonical-hash-integrity: specs/code/canonical-hash-integrity.yaml
@@ -65,15 +71,19 @@ specs:
     detection-voice: specs/code/detection-voice.yaml
     dry-run-fidelity: specs/code/dry-run-fidelity.yaml
     experience-io-contract: specs/code/experience-io-contract.yaml
+    gate 自动反漂移回显: specs/code/gate 自动反漂移回显.yaml
     inbox-api-only-write: specs/code/inbox-api-only-write.yaml
     inbox-deploy: specs/code/inbox-deploy.yaml
     notice-authenticity-verification: specs/code/notice-authenticity-verification.yaml
     notice-execution-pipeline: specs/code/notice-execution-pipeline.yaml
+    phase advance 自动反漂移回显: specs/code/phase advance 自动反漂移回显.yaml
+    porcelain 路径解码: specs/code/porcelain 路径解码.yaml
     proposal-extraction-fidelity: specs/code/proposal-extraction-fidelity.yaml
     quarantine-opt-in-safety: specs/code/quarantine-opt-in-safety.yaml
     release-tooling-accuracy: specs/code/release-tooling-accuracy.yaml
     repo-hygiene: specs/code/repo-hygiene.yaml
     scan-coverage: specs/code/scan-coverage.yaml
+    scope.exempt 显式豁免: specs/code/scope.exempt 显式豁免.yaml
     test-suite-portability: specs/code/test-suite-portability.yaml
     test-teardown-resilience: specs/code/test-teardown-resilience.yaml
     upstream-baseline-alignment: specs/code/upstream-baseline-alignment.yaml

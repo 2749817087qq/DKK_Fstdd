@@ -1,0 +1,46 @@
+# baseline-refresh agent_spec.yaml — Agent 验证规格
+
+meta:
+  task_id: "baseline-refresh"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd），baseline refresh 子命令（只许前移）"
+  preconditions:
+    - "测试环境 PYTHONUTF8=1 PYTHONIOENCODING=utf-8"
+    - "tmp_path + git init 最小仓库模式（多 commit 构造前移/回退场景）"
+
+steps:
+  - id: CP-1
+    description: "前移成功 + traceability 留痕（对应 SC-001）"
+    action: "多 commit 仓库（old 为祖先），baseline refresh（缺省 HEAD），读 .fstdd.yaml"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "refresh"
+  - id: CP-2
+    description: "回退拒绝（对应 SC-002）"
+    action: "--to 指向更早 commit（不含 old）"
+    assertions:
+      - type: exit_code
+        expected: 1
+      - type: stdout_contains
+        expected: "前移"
+  - id: CP-3
+    description: "归档 change 拒绝（对应 SC-003）"
+    action: "change 移入 .fstdd/archive/ 后 refresh"
+    assertions:
+      - type: exit_code
+        expected: 1
+      - type: stdout_contains
+        expected: "已归档"
+  - id: CP-4
+    description: "dry-run 不写（对应 SC-004）"
+    action: "baseline refresh --dry-run，读 .fstdd.yaml"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git show HEAD:upstream/fstdd/cli/commands/baseline.py 强制重写（禁 git checkout --）"

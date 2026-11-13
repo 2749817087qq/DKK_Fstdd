@@ -1,0 +1,83 @@
+baseline:
+  at: '2026-11-12T18:50:37+00:00'
+  base_git_sha: 5bb5483ccba023b681b19ab0554eeb79bf832aea
+  clock_source: system
+  established_by: gate1
+  node_id: DESKTOP-TBJSBQ5
+change_id: 2026-11-13-scope-baseline-multichange
+complexity_score: null
+current_phase: deliver
+design_adjustments:
+  count: 0
+last_modified: '2026-11-13T06:28:42+00:00'
+long_range:
+  enabled: true
+  mode: full_auto
+  pre_auth_channel: AskUserQuestion 全自动长程模式（推荐）选项，D哥 选中即确认
+  pre_auth_completed: true
+  pre_auth_timestamp: '2026-11-13T02:55:00+08:00'
+  scope: 小/大设计偏离自动记录；目录/文件/命令/脚本/网络/只读 git 操作放行；Gate 3 不自动跳过
+mode: standard
+phases:
+  build:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-13T06:28:31+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-13 14:26）。[F] test-report.md 落盘：10/10 SBM
+      测试全绿（断言补强后复跑）；[F] 全量 1123 passed / 1 failed（test_a6 预存红，anti-drift 产物待授权入库，非本
+      change）；[F] C1 双路评审闭环：代码评审无严重问题 2 建议全采纳、映射 10/10、4 断言缺口全补强；[F] 活体验证：scope.exempt
+      申报后收口自查闸2 FAIL→PASS（13 项单列留痕），canon generate source_hash 0d0226586ac768c5；[F]
+      C4 23 类全量执行含 1 例自查修正（test-plan 虚构条目勘误）；[F] DA-01..04 落盘。reits/anti-drift commit
+      未获本轮授权，test_a6 预存红如实带入
+    slices_completed:
+      '1':
+        evidence: porcelain -z + quotepath=off（diff/status 双改）→ TC-PDEC-001/002 过
+        new_tests: 2
+        status: done
+        tc_coverage: 2/2
+        verified_at: '2026-11-13T03:05:00+08:00'
+      '2':
+        evidence: guard._load_change_exempt + check_scope_creep 减法 → TC-EXMP-001..004
+          过
+        new_tests: 4
+        status: done
+        tc_coverage: 4/4
+        verified_at: '2026-11-13T03:05:00+08:00'
+      '3':
+        evidence: baseline refresh（merge-base 前移校验 + traceability + dry_run_preview）→
+          TC-BSRF-001..004 过
+        new_tests: 4
+        status: done
+        tc_coverage: 4/4
+        verified_at: '2026-11-13T03:05:00+08:00'
+    status: completed
+  deliver:
+    status: completed
+  spec:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-12T18:55:37+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-13 02:54）。[F] P2 产出齐备并自检通过：design.md 4 决策、code
+      spec 3 份（7 REQ/10 SC，THEN 含 SHALL 10/10）、agent spec 3 份（10 CP）、test-plan.md
+      10 TC（P0 6/P1 4）与 SC 一一对应，6 份 YAML 解析通过。[F] 关键取舍：porcelain 用 -z NUL 切分而非自实现转义解码；exempt
+      缺段=空表无告警（与 scope 未声明 WARN 档区分）；refresh 前移校验用 merge-base --is-ancestor（回退=静默放水拒绝）；exempt
+      清洗匹配复用 _sanitize_scope_patterns/_is_in_change_scope（EXP-2026-0027 教训）
+    status: completed
+  understand:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-12T18:50:37+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: D哥 原话「确认」（2026-11-13 02:49）。[F] proposal 落盘并通过 YAML 校验（4 what_changes
+      / 5 scope.paths / 4 SC）。[F] 方案组合即 D哥 2026-11-13 引用裁决的两条 backlog（多 change 累积优先立项
+      + 引号搭车），三件正交：porcelain -z 解码、scope.exempt 申报段（对齐闸3 ALLOW_LATE_CHANGE 留痕先例）、baseline
+      refresh（只许前移 + 留痕 + 归档拒绝）。[F] 证据：reits 已 commit 5bb5483 后闸2 仍报 18 文件蔓延（baseline
+      快照语义）；porcelain 引号形态在闸2 明细可见
+    status: completed
+score_confidence: null
+status: archived
+task_type: code
+traceability:
+  spec_scenarios: 0
+  tc_cases: 0
+  test_functions: 0
+version: '3.0'

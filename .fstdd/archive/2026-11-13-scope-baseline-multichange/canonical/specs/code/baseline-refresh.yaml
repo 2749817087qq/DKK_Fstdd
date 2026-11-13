@@ -1,0 +1,45 @@
+# baseline-refresh spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+
+meta:
+  capability: "baseline refresh"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  created: "2026-11-12T18:55:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "fstdd baseline refresh 把 baseline 前移到指定 commit（缺省 HEAD）并留痕"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "proposal.yaml what_changes#3 与 capabilities.new#2；design.md Decision 3"
+        given: "活跃 change 的 baseline.base_git_sha=old，且 old 是当前 HEAD 的祖先"
+        when: "执行 baseline refresh <change>（缺省 --to HEAD）"
+        then: "baseline.base_git_sha SHALL 更新为 HEAD，且 .fstdd.yaml SHALL 写入 traceability 的 refreshed_at / refreshed_from=old / refreshed_by，退出码 0"
+  - id: REQ-002
+    description: "只许前移：回退被拒绝"
+    scenarios:
+      - id: SC-002
+        confidence: high
+        evidence: "design.md Decision 3：回退会让闸2 报更少，属静默放水（merge-base --is-ancestor old new 判定）"
+        given: "活跃 change 的 baseline=old，--to 指向一个不含 old 的更早 commit"
+        when: "执行 baseline refresh <change> --to <early-sha>"
+        then: "命令 SHALL 以非 0 退出且 baseline SHALL 不变，输出 SHALL 含「只许前移」语义"
+  - id: REQ-003
+    description: "归档 change 拒绝 refresh"
+    scenarios:
+      - id: SC-003
+        confidence: high
+        evidence: "proposal.yaml what_changes#3；require_active_change_dir 是唯一「什么算可写」定义点（3.3.8 收口）"
+        given: "目标 change 位于 .fstdd/archive/"
+        when: "执行 baseline refresh <archived-change>"
+        then: "命令 SHALL 以非 0 退出且输出 SHALL 含「已归档」拒绝三要素文案"
+  - id: REQ-004
+    description: "dry-run 不写状态"
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "3.3.7 dry-run-fidelity 契约：凡写操作命令必须处理 dry_run（契约扫描 + 行为断言先例）"
+        given: "活跃 change"
+        when: "执行 baseline refresh --dry-run"
+        then: "退出码 0、stdout 含预览信息，且 baseline.base_git_sha SHALL 保持原值"

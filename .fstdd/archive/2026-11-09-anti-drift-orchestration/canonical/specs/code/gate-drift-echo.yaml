@@ -1,0 +1,53 @@
+# gate-drift-echo spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+
+meta:
+  capability: "gate 自动反漂移回显"
+  change_id: "2026-11-09-anti-drift-orchestration"
+  created: "2026-11-09T14:45:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "gate approve 主路径在顺序校验前自动执行三闸聚合检查并回显结果；拦截行为由 --strict-drift 控制"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "proposal.yaml what_changes#2；ci.py:253-255 skipped/errors 清单与 :283 automated 计数为既有产出，本场景将其接入 approve 主路径消费"
+        given: "仓库中存在一个通过 Gate 顺序校验前置条件的活跃 change（无 FAIL 级漂移）"
+        when: "执行 gate approve --gate N（不带 --strict-drift）"
+        then: "命令 SHALL 以退出码 0 成功，且 stdout SHALL 包含带固定标题「反漂移检查（自动）」的段落，段落内 SHALL 含 automated 计数（形如 自动化检查覆盖 N/M）"
+        and:
+          - "该段落的加入不改变 approve 原有各信息行的内容与顺序"
+      - id: SC-002
+        confidence: high
+        evidence: "proposal.yaml success_criteria#1；ci.py:571-581 未声明 scope 老 change 闸2 WARN、非 deliver 相位闸3 SKIP ⇒ 默认硬拦破坏兼容（Gate 1 拍板排除）"
+        given: "change 存在会被 check-drift 判为 FAIL 的漂移（如 deliver 相位后新增 upstream/ 文件）"
+        when: "执行 gate approve --gate N（默认，不带 --strict-drift）"
+        then: "命令 SHALL 仍以退出码 0 完成确认（默认不拦截），且 stdout SHALL 包含 FAIL 明细行与 skipped 明细行（全列不截断）"
+        and:
+          - "FAIL 明细行的措辞与 ci check-drift 对同一 change 输出的对应 message 一致"
+      - id: SC-003
+        confidence: high
+        evidence: "design.md Decision 3：--strict-drift 透传 ci check-drift --strict 的同一退出码约定（FAIL⇒非零；strict 下 WARN 亦拦）"
+        given: "与 SC-002 相同的 FAIL 漂移 change"
+        when: "执行 gate approve --gate N --strict-drift"
+        then: "命令 SHALL 以非零退出码失败，且 SHALL NOT 写入 Gate 确认（confirmed_at 不变）"
+        and:
+          - "stdout 中仍 SHALL 包含完整回显段（拦截原因可见）"
+  - id: REQ-002
+    description: "豁免分支与无 change 场景不触发自动检查段"
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "proposal.yaml success_criteria#3；gate.py:248-265/:290-308 amend-audit 与 file_token 分支先 return，挂点在主路径，豁免语义不得破坏（Gate 1 关注点）"
+        given: "一个已归档的 change"
+        when: "执行 gate amend-audit 对其追加审计"
+        then: "stdout SHALL NOT 包含「反漂移检查（自动）」段落"
+        and:
+          - "amend-audit 既有行为（允许对归档 change 追认）保持不变"
+      - id: SC-005
+        confidence: high
+        evidence: "proposal.yaml success_criteria#4；实测无 change 时 check-drift 报「找不到 change」退出 1，自动段不得遮挡 approve/advance 既有错误语义"
+        given: "仓库中不存在任何活跃 change"
+        when: "执行 gate approve"
+        then: "命令 SHALL 沿用既有的「找不到 change」错误路径（退出码与信息不变），且 stdout SHALL NOT 包含自动检查段"

@@ -1,0 +1,24 @@
+# porcelain-path-decode spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+
+meta:
+  capability: "porcelain 路径解码"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  created: "2026-11-12T18:55:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "_iter_changed_files 对非 ASCII/空格路径的解析免疫引号与八进制转义"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "proposal.yaml what_changes#1；2026-11-09 闸2 明细实测 \".fstdd/specs/brief \\351...\" 引号形态（ci.py:497-516 line[3:].strip() 原样保留）"
+        given: "仓库存在中文目录名的 untracked 文件（如 .fstdd/archive/…/specs/brief 锚定视图/spec.md）"
+        when: "执行 check_scope_creep（或 run_drift_checks）"
+        then: "返回/输出的路径 SHALL 为解码后的真实路径（无引号、无 \\ooo 转义），且 .fstdd/changes|archive/ 前缀产物 SHALL 正确命中豁免不计入越界"
+      - id: SC-002
+        confidence: high
+        evidence: "design.md Decision 1：diff 侧同补 quotepath=off（重命名含非 ASCII 路径同样有引号形态）"
+        given: "git diff 对含中文文件名的已跟踪文件产生 M 记录"
+        when: "_iter_changed_files 解析该 diff 输出"
+        then: "文件路径 SHALL 为解码后的真实路径且可被 scope.paths 匹配（命中 scope 则不计越界）"

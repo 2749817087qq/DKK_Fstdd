@@ -1,0 +1,9 @@
+designs: {}
+proposals:
+  2026-11-13-scope-baseline-multichange: proposals/2026-11-13-scope-baseline-multichange.yaml
+specs:
+  agent:
+    2026-11-13-scope-baseline-multichange: specs/agent/2026-11-13-scope-baseline-multichange.yaml
+  code:
+    2026-11-13-scope-baseline-multichange: specs/code/2026-11-13-scope-baseline-multichange.yaml
+version: '2.9'

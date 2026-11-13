@@ -484,3 +484,27 @@
 
 - `caveman_summary.txt`
 ---
+
+## 2026-11-09-anti-drift-orchestration (2026-11-10)
+> Git commit: bd6dfe1
+
+# Code Structure Delta — 2026-11-09-anti-drift-orchestration
+> 生成时间: 2026-11-09T16:09:49+00:00 | Git commit: bd6dfe1
+> 置信度: 0.70 (AI-generated — 以源代码为准)
+
+## 变更文件
+
+- `caveman_summary.txt`
+---
+
+## 2026-11-13-scope-baseline-multichange (2026-11-13)
+> Git commit: 5bb5483
+
+# Code Structure Delta — 2026-11-13-scope-baseline-multichange
+> 生成时间: 2026-11-13T06:29:02+00:00 | Git commit: 5bb5483
+> 置信度: 0.70 (AI-generated — 以源代码为准)
+
+## 变更文件
+
+- `caveman_summary.txt`
+---

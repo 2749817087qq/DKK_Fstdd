@@ -1,0 +1,43 @@
+# scope-exempt-declare agent_spec.yaml — Agent 验证规格
+
+meta:
+  task_id: "scope-exempt-declare"
+  change_id: "2026-11-13-scope-baseline-multichange"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd），check_scope_creep 的 scope.exempt 减法豁免"
+  preconditions:
+    - "测试环境 PYTHONUTF8=1 PYTHONIOENCODING=utf-8"
+    - "tmp_path + git init 最小仓库模式"
+
+steps:
+  - id: CP-1
+    description: "exempt 命中不计 FAIL 且 message 单列申报段（对应 SC-001）"
+    action: "scope.paths=[A] + scope.exempt=[B]，改 A 与 B，调 check_scope_creep"
+    assertions:
+      - type: stdout_contains
+        expected: "scope.exempt 申报段"
+  - id: CP-2
+    description: "未命中 exempt 的越界文件照常 FAIL（对应 SC-002）"
+    action: "同 CP-1 再改 C（scope/exempt 之外）"
+    assertions:
+      - type: exit_code
+        expected: 1
+      - type: stdout_contains
+        expected: "范围蔓延"
+  - id: CP-3
+    description: "缺 exempt 段行为逐字不变（对应 SC-003）"
+    action: "只声明 scope.paths 的 change，改动越界文件，对比改动前后输出"
+    assertions:
+      - type: exit_code
+        expected: 1
+  - id: CP-4
+    description: "exempt 含 .. 条目被清洗剔除（对应 SC-004）"
+    action: "scope.exempt=[../escape, 合法路径]，调 check_scope_creep"
+    assertions:
+      - type: exit_code
+        expected: 1
+
+rollback:
+  steps:
+    - "git show HEAD:upstream/fstdd/cli/commands/ci.py 强制重写（禁 git checkout --）"
+    - "git show HEAD:upstream/fstdd/cli/commands/guard.py 强制重写"

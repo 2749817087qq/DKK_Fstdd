@@ -156,6 +156,18 @@ def cmd_phase(args: argparse.Namespace) -> None:
 
         phases = data.setdefault("phases", {})
 
+        # anti-drift-orchestration（2026-11-09）：advance 自动执行三闸聚合检查，
+        # 回显与拦截策略同 gate approve。回显在既有校验前（无 change 内容时静默）；
+        # --strict-drift 的硬拦截在全部既有校验通过后、推进动作前执行 ——
+        # 既有拒绝语义（Gate 未确认 / 证据链缺失）不被改变。
+        strict_drift = bool(getattr(args, "strict_drift", False))
+        from .ci import drift_exit_needed, format_drift_summary, run_drift_checks
+
+        drift_summary = run_drift_checks(change_dir, project_root, strict=strict_drift)
+        echo = format_drift_summary(drift_summary)
+        if echo:
+            print(echo)
+
         # V3.0.5: Gate phases require explicit gate confirmation before advancing
         if current in _GATE_PHASES:
             gate_name = _GATE_PHASES[current]
@@ -191,6 +203,10 @@ def cmd_phase(args: argparse.Namespace) -> None:
                 print("  ❌ BUILD → DELIVER 需要 test-report.md。")
                 print("     请先完成 Phase 3 BUILD（运行测试、失败模式检查、生成 test-report.md）。")
                 sys.exit(1)
+
+        if strict_drift and drift_exit_needed(drift_summary, strict=True):
+            print("  [FAIL] --strict-drift：反漂移检查存在 FAIL/WARN，相位推进被拦截。")
+            sys.exit(1)
 
         # Mark current phase completed
         if dry_run_preview(

@@ -1396,6 +1396,36 @@ def _load_change_scope(change_dir: Path):
     return None
 
 
+def _load_change_exempt(change_dir: Path) -> list:
+    """Read declared scope.exempt from the change canonical proposal.
+
+    缺段 / 空表 / 无 proposal / 不可读一律返回 []（list 而非 None）——
+    exempt 缺失是正常状态（与 scope 未声明 → WARN 档的语义区分：
+    豁免缺失无需告警）。返回原始 pattern 列表，清洗（剔除 `..`）由
+    调用方统一经 _sanitize_scope_patterns 执行（EXP-2026-0027：新读
+    入口必须走同一清洗事实源）。
+    """
+    proposals_dir = change_dir / "canonical" / "proposals"
+    if not proposals_dir.is_dir():
+        return []
+    import yaml as _yaml
+
+    for proposal in sorted(proposals_dir.glob("*.yaml")):
+        if not proposal.is_file():
+            continue
+        try:
+            data = _yaml.safe_load(proposal.read_text(encoding="utf-8")) or {}
+            scope = data.get("scope")
+            exempt = scope.get("exempt") if isinstance(scope, dict) else None
+            if isinstance(exempt, list):
+                cleaned = [str(p) for p in exempt if isinstance(p, str) and p.strip()]
+                if cleaned:
+                    return cleaned
+        except Exception:  # noqa: BLE001
+            continue
+    return []
+
+
 def _is_in_change_scope(project_root: Path, file_path: str, scope_patterns: list) -> bool:
     """Return True if file_path falls inside the declared change scope.
 

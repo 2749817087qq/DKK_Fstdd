@@ -148,6 +148,9 @@ def main() -> None:
     # status
     p_status = subparsers.add_parser("status", help="显示 artifact 完成状态", parents=[parent])
     p_status.add_argument("name", nargs="?", help="change 目录名（默认使用最近的）")
+    # anti-drift-orchestration（2026-11-09）：浓缩锚定视图（与 gate brief 同源）
+    p_status.add_argument("--brief", action="store_true",
+                          help="≤20 行浓缩视图：当前相位 + 活跃 Gate + 红线摘要 + 下一步")
 
     # archive
     p_archive = subparsers.add_parser("archive", help="归档已完成的 change", parents=[parent])
@@ -220,6 +223,9 @@ def main() -> None:
     # gate (V2.5 新增)
     p_gate = subparsers.add_parser("gate", help="Gate 确认管理", parents=[parent])
     gate_subs = p_gate.add_subparsers(dest="subcommand", help="子命令")
+    p_gate_brief = gate_subs.add_parser("brief", help="浓缩锚定视图（≤20 行，与 status --brief 同源）",
+                                        parents=[parent])
+    p_gate_brief.add_argument("name", nargs="?", help="change 目录名（默认使用最近的）")
     p_gate_approve = gate_subs.add_parser("approve", help="确认 Gate", parents=[parent])
     p_gate_approve.add_argument("name", nargs="?", help="change 目录名（默认使用最近的）")
     p_gate_approve.add_argument("--gate", type=int, required=True, choices=[1, 2, 3], help="Gate 编号 (1/2/3)")
@@ -227,6 +233,10 @@ def main() -> None:
     p_gate_approve.add_argument("--confirmed-by", required=True, choices=["dialog", "file_token", "cli"],
                                 help="确认通道 (必填): dialog=用户口头确认 / file_token=GATE<N>_APPROVED / cli=直接命令")
     p_gate_approve.add_argument("--evidence", default="", help="确认证据（如用户确认原文）")
+    # anti-drift-orchestration（2026-11-09）：approve 前自动跑三闸聚合检查；
+    # 默认仅回显不拦截，--strict-drift 时 FAIL/WARN ⇒ 非零退出（同 ci check-drift --strict 语义）
+    p_gate_approve.add_argument("--strict-drift", action="store_true", dest="strict_drift",
+                                help="反漂移检查存在 FAIL/WARN 时拦截本次确认（默认仅回显）")
     p_gate_amend = gate_subs.add_parser("amend-audit", help="追加历史 Gate 的用户追认审计", parents=[parent])
     p_gate_amend.add_argument("name", help="change 目录名")
     p_gate_amend.add_argument("--gate", type=int, required=True, choices=[1, 2, 3], help="Gate 编号 (1/2/3)")
@@ -427,6 +437,10 @@ def main() -> None:
     p_phase.add_argument("--tc-coverage", dest="tc_coverage", help="Slice 覆盖的 TC 列表")
     p_phase.add_argument("--new-tests", dest="new_tests", type=int, help="Slice 新增测试数")
     p_phase.add_argument("--verified-at", dest="verified_at", help="Slice 验证时间（ISO 8601）")
+    # anti-drift-orchestration（2026-11-09）：advance 前自动跑三闸聚合检查；
+    # 默认仅回显不拦截，--strict-drift 时 FAIL/WARN ⇒ 非零退出（同 ci check-drift --strict 语义）
+    p_phase.add_argument("--strict-drift", action="store_true", dest="strict_drift",
+                         help="advance 时反漂移检查存在 FAIL/WARN 则拦截推进（默认仅回显）")
 
     # V2.7: experience list — add provenance filter
     p_exp_list.add_argument("--provenance", help="按来源过滤 (ci-detected / ai-inferred / human-reported / community-imported)")
@@ -485,10 +499,12 @@ def main() -> None:
     # V3.1: baseline — 时间基线管理（2026-09-17-time-baseline / Slice 1）
     p_baseline = subparsers.add_parser("baseline", help="时间基线管理 (V3.1)", parents=[parent])
     p_baseline.add_argument("subcommand", nargs="?",
-                            choices=["establish", "show", "check"],
-                            help="动作 (establish/show/check)")
+                            choices=["establish", "refresh", "show", "check"],
+                            help="动作 (establish/refresh/show/check)")
     p_baseline.add_argument("change", nargs="?", default="",
                             help="establish/show: change 名（默认最近的）")
+    p_baseline.add_argument("--to", dest="to", default="",
+                            help="refresh: 目标 commit（缺省 HEAD；只许前移）")
     p_baseline.add_argument("--by", dest="by", default="",
                             choices=["cli", "backfill"],
                             help="establish: 建立者途径（回填会自动判 backfill）")

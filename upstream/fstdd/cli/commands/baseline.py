@@ -182,6 +182,62 @@ def write_baseline(root: Path, change: str, *, established_by: str,
 
 
 # --------------------------------------------------------------------------- #
+# refresh（2026-11-13 scope-baseline-multichange）
+# --------------------------------------------------------------------------- #
+
+def _cmd_refresh(args: argparse.Namespace, root: Path) -> int:
+    """baseline refresh：把 baseline 前移到指定 commit（只许前移，留痕）。
+
+    用途：DELIVER 收口 commit 后刷新，让后续 change 的闸2 自查不再背
+    历史包袱。回退（--to 不在当前 baseline 的后代链上）会让闸2 报得更少，
+    属静默放水 ⇒ 拒绝。归档 change 由 require_active_change_dir 统一拒绝。
+    """
+    change = getattr(args, "change", "") or _default_change(root)
+    if not change:
+        print("  找不到 change: (未指定)")
+        return 1
+    # 写路径（3.3.8 SC-106）：归档 change 由统一写入口拒绝，解析在 dry-run 之前
+    cd = require_active_change_dir(change, root)
+    change = cd.name
+
+    yp = _change_yaml(root, change)
+    data = _load_yaml(yp)
+    baseline = data.get("baseline") or {}
+    old = str(baseline.get("base_git_sha") or "").strip()
+    if not old:
+        print("  ❌ 该 change 无 baseline（先 establish 或经 Gate 1 建立）。")
+        return 1
+    new = (getattr(args, "to", "") or "").strip() or _git_head(root)
+    if not new or new == "unversioned":
+        print("  ❌ 无法确定目标 commit（--to 缺失且 HEAD 不可读/无版本）。")
+        return 1
+    if old == new:
+        print(f"  baseline 已在 {old[:8]}，无需刷新。")
+        return 0
+    # 只许前移：old 必须是 new 的祖先（merge-base --is-ancestor）
+    chk = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", old, new],
+        cwd=str(root), capture_output=True, text=True,
+        encoding="utf-8", errors="replace",
+    )
+    if chk.returncode != 0:
+        print(f"  ❌ 只许前移：{old[:8]} 不是 {new[:8]} 的祖先（回退会让闸2 报得更少，已拒绝）。")
+        return 1
+    if dry_run_preview(args, "baseline refresh", detail=f"{old[:8]} -> {new[:8]}"):
+        return 0
+    baseline["base_git_sha"] = new
+    baseline["refreshed_at"] = utc_now_iso()
+    baseline["refreshed_from"] = old
+    baseline["refreshed_by"] = str(getattr(args, "by", "") or "cli")
+    yp.write_text(
+        yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    print(f"  baseline 前移: {old[:8]} -> {new[:8]}（change {change}，已留痕 refreshed_from）")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
 # establish
 # --------------------------------------------------------------------------- #
 
@@ -453,11 +509,13 @@ def _dispatch(args: argparse.Namespace) -> None:
     root = _project_root()
     sub = getattr(args, "subcommand", None)
     if not sub:
-        print("可用动作: establish（建立） / show（显示） / check（时钟巡检）", file=sys.stderr)
+        print("可用动作: establish（建立） / refresh（前移基线） / show（显示） / check（时钟巡检）",
+              file=sys.stderr)
         sys.exit(2)
 
     handlers = {
         "establish": _cmd_establish,
+        "refresh": _cmd_refresh,
         "show": _cmd_show,
         "check": _cmd_check,
     }
