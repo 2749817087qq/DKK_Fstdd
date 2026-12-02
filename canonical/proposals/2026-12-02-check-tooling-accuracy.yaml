@@ -191,6 +191,9 @@ scope:
     # canonical/ 15 文件。声明面起草时只覆盖了 BUILD 面，此处补 DELIVER 面豁免。
     - "canonical/"
     - ".fstdd/changes/"
+    # Step 2.9 知识图谱同步的标准产物（skill fstdd-deliver 明文步骤，KG +13 节点），
+    # 同为 DELIVER 面豁免 —— 与上两条同一申报逻辑。
+    - ".fstdd/knowledge/"
 
 constraints:
   - "阈值不变：(g) 的 5 个 AND 上限、(q) 的三级降级、审计器的 15 条脱敏规则均保持原值"

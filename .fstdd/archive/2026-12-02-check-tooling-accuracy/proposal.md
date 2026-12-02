@@ -1,7 +1,7 @@
 # 检查工具精度修正：四项判据失真 + proposal 三方段数对齐
 
-<!-- source_hash: 75540217f726d433 -->
-<!-- generated_at: 2026-12-02T09:40:34+00:00 -->
+<!-- source_hash: b07e335d3136d226 -->
+<!-- generated_at: 2026-12-02T09:52:45+00:00 -->
 <!-- canonical: canonical/proposals/2026-12-02-check-tooling-accuracy.yaml -->
 
 ## Why
@@ -177,6 +177,7 @@ markdown 模板 12 段、渲染器只写 5 段、解析器能读 9 段）：
 **豁免申报（exempt）**：
 - canonical/
 - .fstdd/changes/
+- .fstdd/knowledge/
 
 ## Anti-Goals
 
