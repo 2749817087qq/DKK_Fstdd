@@ -1,0 +1,9 @@
+designs: {}
+proposals:
+  2026-12-01-proposal-testplan-template-enhance: proposals/2026-12-01-proposal-testplan-template-enhance.yaml
+specs:
+  agent:
+    2026-12-01-proposal-testplan-template-enhance: specs/agent/2026-12-01-proposal-testplan-template-enhance.yaml
+  code:
+    proposal-template: specs/code/proposal-template.yaml
+version: '2.9'

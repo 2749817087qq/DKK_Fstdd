@@ -1,0 +1,15 @@
+# ci 新增检查项：红-绿回归验证（W…
+
+<!-- source_hash: d554…
+<!-- generated_: 2026-…
+<!-- canonical: canoni…yaml -->
+
+## What Changes
+
+- ci check-failures …
+
+## Capabilities
+
+### New Capabilities
+
+- **ci-red-green-

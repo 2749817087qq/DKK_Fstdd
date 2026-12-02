@@ -5,7 +5,7 @@ import re
 import json
 import os
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 # Registry of check functions: each returns (status, message)
@@ -245,6 +245,8 @@ def _cmd_check_failures(args: argparse.Namespace, project_root: Path) -> None:
         sys.exit(1)
 
     results = []
+    # strict 上下文必须在跑检查**之前**设置：(q)/(r) 读模块级开关决定 WARN/FAIL
+    set_strict_context(bool(getattr(args, "strict", False)))
     for check_fn in CHECKS:
         status, message = check_fn(change_dir, project_root)
         results.append((status, message))
@@ -680,12 +682,17 @@ def check_deliver_freeze(change_dir: Path, project_root: Path) -> tuple[str, str
     """(n) DELIVER 冻结：收尾阶段禁止新增源文件 / 测试文件。
 
     判据：`current_phase == deliver` 且 `phases.build.status == completed` 时，
-    **BUILD 完成之后**新增的文件落在 upstream/fstdd/ 或 upstream/tests/ ⇒ FAIL。
+    **BUILD 完成之后**新增的文件落在 upstream/fstdd/ 或 upstream/tests/ ⇒
+    tracked 新增 FAIL / untracked 新增 WARN（见下）。
 
     时间边界（关键）：用 `phases.build.confirmed_at` 反查「BUILD 完成时的 commit」，
     只检查那之后的改动。否则 BUILD 期正常交付的测试文件会被误判成「收尾新增」
     （实测 2026-10-28：本 change 自己的 test_anti_drift_gates.py 被误拦）。
     无 `confirmed_at` 时降级为 baseline 起算（宽松，但至少能拦未声明的收尾新增）。
+
+    判级（2026-12-02 修）：**tracked 新增 ⇒ FAIL；untracked 新增 ⇒ WARN**。
+    理由见下方 untracked 分支的注释 —— 未跟踪文件没有 commit 时间，
+    混判会让每个 change 在提交前必然误报。
 
     逃生阀：环境变量 `FSTDD_ALLOW_LATE_CHANGE='理由'` 放行并回显理由。
     """
@@ -750,7 +757,15 @@ def check_deliver_freeze(change_dir: Path, project_root: Path) -> tuple[str, str
         if len(parts) >= 2:
             added.append(parts[-1].strip().replace("\\", "/"))
 
-    # 补充未跟踪的新文件
+    # 未跟踪的新文件 —— ⚠️ 必须与 tracked 新增分开判，不能混进 `added`。
+    #
+    # 未跟踪文件没有 commit 时间，无法区分「BUILD 期正常产出、尚未提交」与
+    # 「DELIVER 期偷偷新增」这两种情况。混判的后果是：每个 change 在提交前
+    # 必然把 BUILD 期新建的测试文件判成「收尾新增」⇒ 恒 FAIL。
+    # 实测 2026-12-02：本批 4 个 change 的 4 个新测试文件全部被误拦，
+    # 4 个 change 无一能通过 `phase advance` 到 deliver 之后的 drift 检查。
+    # 处置：untracked ⇒ WARN（提示先提交后复查），tracked 新增 ⇒ FAIL（保持硬拦）。
+    untracked = []
     try:
         r2 = subprocess.run(
             ["git", "status", "--porcelain", "--untracked-files=all"],
@@ -766,12 +781,16 @@ def check_deliver_freeze(change_dir: Path, project_root: Path) -> tuple[str, str
                 if line.startswith("?? "):
                     p = line[3:].strip().replace("\\", "/")
                     if p and p not in added:
-                        added.append(p)
+                        untracked.append(p)
     except Exception:  # noqa: BLE001
         pass
 
     late = [
         p for p in added
+        if any(p.startswith(pre) for pre in DELIVER_FREEZE_PREFIXES)
+    ]
+    late_untracked = [
+        p for p in untracked
         if any(p.startswith(pre) for pre in DELIVER_FREEZE_PREFIXES)
     ]
     allow = (os.environ.get(ALLOW_LATE_ENV) or "").strip()
@@ -786,6 +805,19 @@ def check_deliver_freeze(change_dir: Path, project_root: Path) -> tuple[str, str
         ))
     if late and allow:
         return ("PASS", f"(n) DELIVER 冻结已放行（理由：{allow}），新增 {len(late)} 个文件")
+    if late_untracked:
+        head = "、".join(late_untracked[:5])
+        more = f" 等 {len(late_untracked)} 个" if len(late_untracked) > 5 else ""
+        if allow:
+            return ("PASS", (
+                f"(n) DELIVER 冻结已放行（理由：{allow}）；"
+                f"另有 {len(late_untracked)} 个未跟踪源/测试文件待提交"
+            ))
+        return ("WARN", (
+            f"(n) 有 {len(late_untracked)} 个未跟踪的源/测试文件（{head}{more}）——"
+            f"未跟踪文件无 commit 时间，无法判定是 BUILD 期产出还是收尾新增；"
+            f"请在 DELIVER 提交后复查。若确属收尾新增，请设 {ALLOW_LATE_ENV}='理由' 留痕"
+        ))
     return ("PASS", f"(n) {boundary_desc} 之后无新增源/测试文件")
 
 
@@ -903,6 +935,166 @@ def check_backlog_open(change_dir: Path, project_root: Path) -> tuple[str, str]:
         f"(p) backlog 有 {total} 项未处理（本 change 引入 {mine} 项、"
         f"历史遗留 {total - mine} 项）—— 建议转入下一轮迭代，不阻断"
     ))
+
+
+# ---------------------------------------------------------------------------
+# --strict 上下文（2026-12-01-ci-redgreen-commit-checks）
+# ---------------------------------------------------------------------------
+# 检查函数签名固定为 (change_dir, project_root)：CHECKS 里的函数被
+# `_cmd_check_failures` / `run_drift_checks` 无差别调用，加第三个参数会要求
+# 既有 16 个检查项全部同步改签名 —— 一处漏改就是 TypeError。
+# 因此需要 strict 语义的新检查项（(q)/(r)）读这个模块级开关，由命令入口在
+# 跑检查**之前**设置；默认 False ⇒ 不带 --strict 时行为与「只有 WARN」一致。
+_STRICT_CONTEXT = False
+
+
+def set_strict_context(value: bool) -> None:
+    """设置 strict 上下文（`--strict` 时 WARN 升格 FAIL）。"""
+    global _STRICT_CONTEXT
+    _STRICT_CONTEXT = bool(value)
+
+
+def _escalate_warn(message: str) -> tuple[str, str]:
+    """WARN 在 strict 上下文下升格 FAIL，并注明升格来源。"""
+    if _STRICT_CONTEXT:
+        return ("FAIL", message + "（--strict：WARN 升格为 FAIL）")
+    return ("WARN", message)
+
+
+# 红-绿验证段的识别词：段标题命中任一即可（老模板无此段 ⇒ SKIP，不告警）
+_RED_GREEN_SECTION_HINTS = ("红-绿验证", "红绿验证", "回退验证", "red-green", "RED-GREEN")
+
+# 测试文件判据：路径片段命中即算。宁可宽 —— 漏判会让检查形同虚设
+_TEST_FILE_HINTS = ("tests/", "test_", "_test.py", "conftest.py")
+
+
+def _is_test_file(path: str) -> bool:
+    p = path.replace("\\", "/")
+    return any(h in p for h in _TEST_FILE_HINTS)
+
+
+def _extract_section(text: str, hints) -> str:
+    """抽取第一个标题命中 `hints` 的 markdown 段（到下一个同级/更高级标题为止）。"""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        stripped = line.lstrip()
+        if not stripped.startswith("#"):
+            continue
+        if not any(h in line for h in hints):
+            continue
+        level = len(stripped) - len(stripped.lstrip("#"))
+        buf = [line]
+        for nxt in lines[i + 1:]:
+            s2 = nxt.lstrip()
+            if s2.startswith("#"):
+                lv2 = len(s2) - len(s2.lstrip("#"))
+                if lv2 <= level:
+                    break
+            buf.append(nxt)
+        return "\n".join(buf)
+    return ""
+
+
+@_register_check
+def check_regression_red_green(change_dir: Path, project_root: Path) -> tuple[str, str]:
+    """(q) 红-绿回归验证证据：新增/修改的测试文件须在 test-plan 声明回退验证。
+
+    为什么需要：门禁与 TC 覆盖检查**只验证测试通过**，从不验证测试**能不能失败**。
+    永真的测试（断言写歪、mock 了自己）在本仓是全绿的 —— 检查的是形状，不是效力。
+    本条要求 test-plan 的「红-绿验证证据」段逐个点名被改的测试文件。
+
+    三级降级（老 change 不爆红）：
+    - 相位不是 build/deliver ⇒ SKIP
+    - test-plan 无该段（老模板）⇒ SKIP（**不 WARN**，否则 42 份存量 test-plan 全炸）
+    - 改动文件取不到（无 baseline / git 不可用）⇒ SKIP（防假信号）
+    """
+    state = _load_change_state(change_dir)
+    phase = state.get("current_phase")
+    if phase not in ("build", "deliver"):
+        return ("SKIP", f"(q) 未处于 build/deliver（当前 {phase}），红-绿验证不适用")
+
+    test_plan = change_dir / "test-plan.md"
+    if not test_plan.exists():
+        return ("SKIP", "(q) test-plan.md 不存在，红-绿验证无载体")
+    try:
+        text = test_plan.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return ("SKIP", f"(q) test-plan.md 不可读（{type(exc).__name__}）")
+
+    section = _extract_section(text, _RED_GREEN_SECTION_HINTS)
+    if not section:
+        return ("SKIP", "(q) test-plan 无「红-绿验证证据」段（老模板），跳过不告警")
+
+    files, reason = _iter_changed_files(change_dir, project_root)
+    if reason:
+        return ("SKIP", f"(q) 无法获取改动文件：{reason}")
+
+    changed_tests = sorted({p for _st, p in files if _is_test_file(p)})
+    if not changed_tests:
+        return ("PASS", "(q) 本 change 无测试文件改动，无需红-绿证据")
+
+    declared = [p for p in changed_tests if Path(p).name in section]
+    missing = [p for p in changed_tests if p not in declared]
+    if not missing:
+        return ("PASS", f"(q) 红-绿证据 {len(declared)} 声明 / {len(changed_tests)} 个测试文件，全覆盖")
+    msg = (
+        f"(q) 红-绿证据 {len(declared)} 声明 / {len(changed_tests)} 个测试文件，"
+        f"缺：{'、'.join(missing)} —— 回归测试须验证「回退修复后必须失败」"
+    )
+    return _escalate_warn(msg)
+
+
+# Conventional Commits：type 保留英文枚举（工具链兼容），scope/description 可中文
+_COMMIT_SUBJECT_RE = re.compile(
+    r"^(feat|fix|docs|style|refactor|perf|test|chore|ci|revert)(\([^)]*\))?: .+"
+)
+
+
+@_register_check
+def check_commit_format(change_dir: Path, project_root: Path) -> tuple[str, str]:
+    """(r) commit subject 格式：baseline..HEAD 每个 subject 须符合 Conventional Commits。
+
+    ⚠️ 只查 type 枚举 + 可选 scope + 冒号空格 + 非空描述。
+    **不查** subject 长度、不查动宾短语、不查描述语言 —— 本仓惯例里
+    「feat(ci): 反漂移编排层两连交付入库」是名词短语，语义级检查会把它误判。
+    """
+    state = _load_change_state(change_dir)
+    phase = state.get("current_phase")
+    if phase not in ("build", "deliver"):
+        return ("SKIP", f"(r) 未处于 build/deliver（当前 {phase}），commit 格式检查不适用")
+
+    sha = _load_baseline_sha(change_dir)
+    if not sha:
+        return ("WARN", (
+            "(r) 无法确定 baseline（.fstdd.yaml 缺 baseline.base_git_sha），"
+            "格式检查跳过 —— 先执行 fstdd baseline set"
+        ))
+
+    import subprocess
+
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotepath=off", "log", f"{sha}..HEAD", "--format=%s"],
+            cwd=str(project_root), capture_output=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return ("WARN", f"(r) git log 执行失败（{type(exc).__name__}），格式检查跳过")
+    if proc.returncode != 0:
+        return ("WARN", f"(r) baseline {sha[:8]} 不可达（git log 退出 {proc.returncode}），格式检查跳过")
+
+    out = proc.stdout.decode("utf-8", "replace").strip()
+    if not out:
+        return ("PASS", "(r) baseline 后 0 个 commit，无需检查")
+
+    subjects = [s for s in out.splitlines() if s.strip()]
+    bad = [s for s in subjects if not _COMMIT_SUBJECT_RE.match(s)]
+    if not bad:
+        return ("PASS", f"(r) {len(subjects)} 个 commit subject 全部符合 Conventional Commits 格式")
+
+    shown = "；".join(bad[:5])
+    more = f"（另有 {len(bad) - 5} 条未列出）" if len(bad) > 5 else ""
+    msg = f"(r) {len(bad)}/{len(subjects)} 个 commit subject 不合规： {shown}{more}"
+    return _escalate_warn(msg)
 
 
 @_register_check
@@ -1092,6 +1284,109 @@ def drift_exit_needed(summary, strict: bool = False) -> bool:
     has_warn = any(st == "WARN" for _l, st, _i in summary)
     return has_fail or (strict and has_warn)
 
+# ---------------------------------------------------------------------------
+# spike 存活检查（2026-12-01-spike-channel）
+# ---------------------------------------------------------------------------
+# 为什么独立成子命令而不是只挂 check-drift：`cmd_check_drift` 解析不到 change
+# 就 exit 1，而「有 spike 但没有在办 change」恰恰是最常见的场景 ——
+# 只挂 drift 会让这条检查在最需要它的时候失效。
+_SPIKE_DEFAULT_TTL_DAYS = 3
+
+
+def _spike_ttl_days(project_root: Path, override=None) -> int:
+    """TTL 优先级：`--ttl-days` > `config.d` 的 `spike.ttl_days` > 默认 3。"""
+    if isinstance(override, int) and override > 0:
+        return override
+    cfg = project_root / ".fstdd" / "config.d" / "project.yaml"
+    if cfg.exists():
+        try:
+            import yaml as _yaml
+            data = _yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+            raw = (data.get("spike", {}) or {}).get("ttl_days")
+            if isinstance(raw, int) and raw > 0:
+                return raw
+        except Exception:  # noqa: BLE001 —— 配置坏掉回落默认，不拖垮检查
+            pass
+    return _SPIKE_DEFAULT_TTL_DAYS
+
+
+def scan_spikes(project_root: Path, ttl_days: int):
+    """扫 `.fstdd/changes/_spikes/*/`，返回 (overdue, total)。
+
+    ``overdue`` = [(目录名, 存活天数)]，只含**超过** ttl_days 的。
+    ``created_at`` 不可解析时用目录 mtime 兜底 —— 宁可多报，不可静默漏报。
+    """
+    from ..finder import SPIKE_ROOT
+
+    base = project_root / ".fstdd" / "changes" / SPIKE_ROOT
+    if not base.is_dir():
+        return [], 0
+
+    now = datetime.now(timezone.utc)
+    overdue, total = [], 0
+    for d in sorted(base.iterdir()):
+        state_file = d / ".fstdd.yaml"
+        if not d.is_dir() or not state_file.exists():
+            continue
+        total += 1
+        try:
+            import yaml as _yaml
+            data = _yaml.safe_load(state_file.read_text(encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            data = {}
+
+        days = None
+        created = data.get("created_at")
+        if created:
+            try:
+                dt = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                days = (now - dt).days
+            except (TypeError, ValueError):
+                days = None
+        if days is None:
+            try:
+                days = int((now - datetime.fromtimestamp(d.stat().st_mtime, timezone.utc)).days)
+            except OSError:
+                days = 0
+        if days > ttl_days:
+            overdue.append((d.name, days))
+    return overdue, total
+
+
+def cmd_check_spikes(args: argparse.Namespace) -> None:
+    """`ci check-spikes` —— spike 存活检查（**不需要**在办 change）。"""
+    project_root = Path.cwd()
+    ttl = _spike_ttl_days(project_root, getattr(args, "ttl_days", None))
+    overdue, total = scan_spikes(project_root, ttl)
+    strict = bool(getattr(args, "strict", False))
+
+    if getattr(args, "json", False):
+        print(json.dumps({
+            "ttl_days": ttl,
+            "total": total,
+            "overdue": [{"name": n, "days": d} for n, d in overdue],
+            "status": "WARN" if overdue else "PASS",
+        }, ensure_ascii=False, indent=2))
+    else:
+        print()
+        print("  spike 存活检查")
+        print(f"  {'─' * 50}")
+        print(f"  存活阈值: {ttl} 天 | 共 {total} 个 spike")
+        if not total:
+            print("  ✓ 无存活 spike")
+        elif not overdue:
+            print(f"  ✓ {total} 个 spike 均未超期")
+        else:
+            print(f"  ⚠ {len(overdue)} 个 spike 超期，须处置（丢弃 或 起正式 change 重走关卡）:")
+            for name, days in overdue:
+                print(f"    - {name}（存活 {days} 天）")
+        print()
+
+    if overdue and strict:
+        sys.exit(1)
+
 
 def cmd_check_drift(args: argparse.Namespace) -> None:
     """`ci check-drift` —— 反漂移三闸聚合报告。
@@ -1114,6 +1409,16 @@ def cmd_check_drift(args: argparse.Namespace) -> None:
     as_json = bool(getattr(args, "json", False))
 
     summary = run_drift_checks(change_dir, project_root, strict=strict)
+
+    # 闸4 spike 存活（2026-12-01-spike-channel）：与 `ci check-spikes` 同源，
+    # 不重复实现 —— 两处口径分叉是「检查项互相打脸」的经典来源。
+    _ttl = _spike_ttl_days(project_root)
+    _overdue, _spike_total = scan_spikes(project_root, _ttl)
+    if _overdue:
+        summary.append((
+            "闸4 spike 存活", "WARN",
+            [{"status": "WARN", "message": f"{n}（存活 {d} 天）"} for n, d in _overdue],
+        ))
 
     if as_json:
         print(json.dumps(
@@ -1168,10 +1473,12 @@ def cmd_ci(args: argparse.Namespace) -> None:
         _run_single_check(args, project_root, subcommand)
     elif subcommand == "check-drift":
         cmd_check_drift(args)
+    elif subcommand in ("check-spikes", "check_spikes"):
+        cmd_check_spikes(args)
     else:
         print(f" 未知子命令: {subcommand}")
         print(" 可用: init, generate, check-failures, check-scope, check-coverage, "
-              "check-contracts, check-drift")
+              "check-contracts, check-drift, check-spikes")
         sys.exit(1)
 
 

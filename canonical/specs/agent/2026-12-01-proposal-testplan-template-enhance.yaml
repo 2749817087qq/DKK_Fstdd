@@ -1,0 +1,45 @@
+# agent_spec.yaml — Agent 验证规格（Canonical YAML）
+
+meta:
+  task_id: "proposal-testplan-template-enhance-verify"
+  change_id: "2026-12-01-proposal-testplan-template-enhance"
+  created: "2026-11-30T16:08:38+00:00"
+  task_type: code
+  system: "FSTDD 模板层（.fstdd/templates/ 与 upstream/.fstdd/templates/ 双份）"
+
+preconditions:
+  - "四个模板文件已按 design.md 修改（canonical/proposal.yaml × 2、test-plan.md × 2）"
+  - "git 工作区可执行 diff 命令"
+
+steps:
+  - id: CP-1
+    description: "YAML 语法有效性：两份 canonical/proposal.yaml 模板可被 YAML 解析器加载"
+    action: "python -c \"import yaml; yaml.safe_load(open('.fstdd/templates/canonical/proposal.yaml', encoding='utf-8')); yaml.safe_load(open('upstream/.fstdd/templates/canonical/proposal.yaml', encoding='utf-8'))\""
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-2
+    description: "三段结构存在：模板含 non_goals / anti_goals / alternatives_considered 字段"
+    action: "python -c \"import yaml; d = yaml.safe_load(open('.fstdd/templates/canonical/proposal.yaml', encoding='utf-8')); assert all(k in d for k in ['non_goals','anti_goals','alternatives_considered'])\""
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-3
+    description: "Review Focus 段存在且位于详细测试案例之前"
+    action: "python -c \"t = open('.fstdd/templates/test-plan.md', encoding='utf-8').read(); assert t.index('审查重点') < t.index('详细测试案例')\""
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-4
+    description: "双份模板零漂移：逐字节比对"
+    action: "cmp .fstdd/templates/canonical/proposal.yaml upstream/.fstdd/templates/canonical/proposal.yaml && cmp .fstdd/templates/test-plan.md upstream/.fstdd/templates/test-plan.md"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git checkout -- .fstdd/templates/canonical/proposal.yaml .fstdd/templates/test-plan.md upstream/.fstdd/templates/canonical/proposal.yaml upstream/.fstdd/templates/test-plan.md"

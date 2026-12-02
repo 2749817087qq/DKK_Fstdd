@@ -1,0 +1,63 @@
+baseline:
+  at: '2026-11-30T16:26:44+00:00'
+  base_git_sha: 6c1a57543312b2bfb0da21df67c9cf2ac0348759
+  clock_source: system
+  established_by: gate1
+  node_id: DESKTOP-TBJSBQ5
+change_id: 2026-12-01-proposal-testplan-template-enhance
+complexity_score: null
+current_phase: deliver
+design_adjustments:
+  count: 0
+last_modified: '2026-12-02T04:49:17+00:00'
+mode: standard
+phases:
+  build:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-02T04:46:53+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: '[F:pytest] 全量 1170 passed / 1 failed(test_a6 未跟踪产物，DELIVER
+      提交后归零) / 5 skipped；[F:ci] 4 份 check-failures 均 0 错误（template-enhance 9过/ci-redgreen
+      11过/experience-debug 10过/spike 8过+1警(g)误报）；[F:ci] 4 份 check-drift 闸1闸2 全 PASS；[F:pytest]
+      新增 47 例全绿(6+10+16+15)；[D] TC 覆盖 100% 且逐条机器断言 ⇒ 验收通过'
+    slices_completed:
+      '1':
+        new_tests: 3
+        status: done
+        tc_coverage: 3/3
+        verified_at: '2026-11-30T17:50:59.865605+00:00'
+      '2':
+        new_tests: 1
+        status: done
+        tc_coverage: 1/1
+        verified_at: '2026-11-30T17:50:59.865605+00:00'
+      '3':
+        new_tests: 2
+        status: done
+        tc_coverage: 2/2
+        verified_at: '2026-11-30T17:50:59.865605+00:00'
+    status: completed
+  deliver:
+    status: completed
+  spec:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-30T17:25:56+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: '[F] D哥 2026-12-01 01:28 确认：4 份 SPEC 全过 Gate 2（含 spike-channel
+      的 ci check-spikes 独立子命令偏离 + TTL 默认 3 天）'
+    status: completed
+  understand:
+    confirmed_actor: ai
+    confirmed_at: '2026-11-30T16:26:44+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: '[F] D哥 2026-12-01 00:26 确认：4 份 proposal 内容确认；坑①一并修；ci 编号
+      (q)/(r) 排法确认'
+    status: completed
+score_confidence: null
+status: archived
+task_type: code
+traceability:
+  spec_scenarios: 0
+  tc_cases: 0
+  test_functions: 0
+version: '3.0'

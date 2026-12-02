@@ -1,0 +1,46 @@
+# spec.yaml — 行为规格（Canonical YAML）
+# capability: proposal-template（proposal 模板三段结构化增强）
+
+meta:
+  capability: "proposal-template"
+  change_id: "2026-12-01-proposal-testplan-template-enhance"
+  created: "2026-11-30T16:08:38+00:00"
+  confidence: high
+
+requirements:
+  - id: "REQ-001"
+    description: "proposal 模板（canonical/proposal.yaml）含三个结构化段：non_goals（非目标）/ anti_goals（反目标）/ alternatives_considered（替代方案），均带填写示例与指引注释"
+    scenarios:
+      - id: "SC-001"
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 superpowers-zh v1.9.1 brainstorming SKILL.md 书面设计节：目标/非目标/反目标/实现方案四要素；本仓 40+ change 无 scope 声明同根因先例"
+        given: "增强后的 canonical/proposal.yaml 模板文件（.fstdd/templates/ 与 upstream/.fstdd/templates/ 双份）"
+        when: "读取模板内容并检查字段结构"
+        then: "模板 SHALL 含 non_goals / anti_goals / alternatives_considered（含 option/tradeoff/rejected_because 子键）三个字段定义，各带填写示例注释"
+        and:
+          - "anti_goals 注释 SHALL 说明「哪怕技术上能做到，做了就算失败」语义"
+          - "alternatives_considered SHALL 建议填写 2-3 个方式"
+
+  - id: "REQ-002"
+    description: "test-plan 模板含「审查重点（Review Focus）」段，位置在详细测试案例之前，含 TC-ID 关联要求与空段声明规则"
+    scenarios:
+      - id: "SC-002"
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 superpowers-zh v1.9.1 writing-plans SKILL.md 审查重点节：规格隐含失败模式 5 条 + 每条须有测试落进任务 + 空节=检查过没发现"
+        given: "增强后的 test-plan.md 模板文件（双份）"
+        when: "读取模板内容并检查章节结构"
+        then: "模板 SHALL 含「审查重点（Review Focus）」章节，SHALL 位于「详细测试案例」章节之前，SHALL 含四列表格（输入/条件、期待行为、覆盖 TC-ID）"
+        and:
+          - "段内指引 SHALL 声明「每条必须关联一个覆盖它的 TC-ID」"
+          - "段内指引 SHALL 声明「空段须显式写已检查未发现，留空等于没检查」"
+          - "段内指引 SHALL 声明上限 5 条"
+
+  - id: "REQ-003"
+    description: "双份模板零漂移：.fstdd/templates/ 与 upstream/.fstdd/templates/ 对应文件内容一致"
+    scenarios:
+      - id: "SC-003"
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 backlog 2026-10-28 既存项：build.md 21 行双份漂移覆辙"
+        given: "两份已增强的模板（canonical/proposal.yaml 与 test-plan.md 各两份）"
+        when: "对两份文件做逐字节比对（cmp 或 diff）"
+        then: "比对结果 SHALL 为零差异（.fstdd/templates/canonical/proposal.yaml ≡ upstream/.fstdd/templates/canonical/proposal.yaml；test-plan.md 同理）"

@@ -9,6 +9,11 @@
 
 ## 未处理
 
+- [ ] [2026-12-01-ci-redgreen-commit-checks] **(g) AND 计数按整份 spec 文件累计，不是「每个 scenario」**（docstring 自述 per scenario，实现是 `re.findall(r"\*\*AND\*\*", content)` 全文计数，阈值 5）⇒ 多 scenario 的正常 spec 必然 WARN：实测 spike-channel 的 9 个 AND 分布在 5 个 scenario（每 scenario ≤3）却被整份报 9（发现于 BUILD）—— 修法：按 `### Scenario` 分块后逐块计数
+- [ ] [2026-12-01-ci-redgreen-commit-checks] **(q) 红-绿证据检查不做 scope 过滤**：同一 baseline 下多个并行 change 互相看到对方的测试文件，每个 change 都要为全批测试文件写红证据（实测 4 change 共享 baseline ⇒ 每份 test-plan 得列 7 个测试文件）（发现于 BUILD）—— 修法：与 (b) 同口径，先按 `scope.paths` 收窄再扣 `scope.exempt`
+- [ ] [2026-12-01-proposal-testplan-template-enhance] **`tools/audit_silent_except.py` 的 `_SWALLOW` 正则要求行尾干净**（`^\s*except\s*(?:Exception|BaseException)\s*:?\s*$`）⇒ `except Exception:  # noqa: BLE001` 形态**完全逃过审计**；本仓已有 16 处该形态（含本批 ci.py 新增 2 处），等于「加个注释就能绕过吞异常审计」（发现于 BUILD）—— 修法：正则容忍行尾注释，或显式承认 `noqa` = 已申报并纳入分类
+- [ ] [2026-12-01-experience-debug-methodology] **`experience add` 默认写 `~/.fstdd/experiences`，测试不隔离就直写开发机 HOME**：实测污染 96 条条目 + 留下陈旧 `.experience-index.lock`，之后所有 `add` 卡锁 20s 后 `SystemExit(1)`（症状是「测试莫名全红」，极难归因）（发现于 BUILD）—— 建议加 `FSTDD_GLOBAL_EXPERIENCES_DIR` 环境变量覆盖，让 `conftest.py` 一处隔离而非逐个 fixture 打补丁
+
 ^- [x] [2026-11-09-anti-drift-orchestration]（已由 2026-11-13-scope-baseline-multichange 修掉：porcelain=v1 -z + core.quotepath=off，NUL 切分免疫引号/转义） `_iter_changed_files` 未处理 `git status --porcelain` 对非 ASCII 路径的**引号包裹与八进制转义**（core.quotepath 默认 on）⇒ 含中文/空格路径的文件逃过 SCOPE_EXEMPT_PREFIXES 豁免判定（`.fstdd/changes/…/specs/brief 锚定视图/spec.md` 被当成 `".fstdd/changes/…"` 判范围蔓延，实测 2026-11-09 本 change 闸2 自查）—— 修法：git status 加 `-c core.quotepath=off` 或对 porcelain 输出去引号+unicode_escape 解码（发现于 BUILD）—— 另立 change 修解析
 ^- [x] [2026-11-09-anti-drift-orchestration]（已由 2026-11-13-scope-baseline-multichange 组合闭环：scope.exempt 显式申报 + baseline refresh 前移工具；commit 政策仍待定但收口噪声已归零） **工作区累积多 change 未提交改动会让闸2 对后续 change 误报蔓延**：`skills/` 与 `.fstdd/skills/` 不在 SCOPE_EXEMPT_PREFIXES，早前 change（如 reits-research SKILL.md）交付后未 commit，下一 change 的闸2 自查恒 FAIL（实测 2026-11-09）。本机「不擅自 commit」策略与闸2 假设「工作区只含当前 change 改动」冲突 —— 建议：a) DELIVER 收口后允许 commit；或 b) 闸2 支持基线后多 change 归属判定（发现于 BUILD）—— 需 D哥 定策略
 
@@ -32,6 +37,23 @@
 - [ ] [2026-10-28-anti-drift-gates] `fstdd new` 生成的 `canonical/specs/{code,agent}/<change-name>.yaml` 占位模板需手工删除才能通过 spec 校验（发现于 SPEC）—— `new` 应不生成占位或 `ci` 应忽略空占位
 - [ ] [2026-10-27-release] `server` 裸库的 mirror hook 用 `git push --tags`（不带 `--force`），重打 tag 后 GitHub 上的 tag 停在旧 commit，须人工到 server 上强推（发现于 DELIVER）—— 改成 `git push --force --tags` 或 `+refs/tags/*`
 - [ ] [2026-10-27-release] 本机无 GitHub 凭据（`gh` 未登录、GCM 空），发布 Release 须从会话转录里挖历史 PAT（发现于 DELIVER）—— 建议 `gh auth login` 一次并轮换旧 PAT
+
+<!-- 以下 6 条源自 superpowers-zh v1.9.1 深度对照分析（2026-12-01，npm 包全文通读 21 skill / 5013 行，源码留档 E:/FSTDD/_tmp2/spz-pkg/package/skills/） -->
+
+- [x] [2026-12-01] **红-绿回归验证缺口**：门禁与 TC 覆盖检查只验证测试通过，从不验证测试能否失败 —— 永真测试（断言写歪 / mock 自己）在 FSTDD 全绿。superpowers 硬规则：回归测试必须「编写→通过→回退修复→必须失败→恢复→通过」，未经红-绿验证不算回归测试（源自 test-driven-development + verification-before-completion）—— 建议：`gate approve --evidence` 对新增/修改测试用例要求附回退验证证据；或 ci 新增检查项对新增测试文件做 mutation 式抽查（与已知缺陷「TC 覆盖检查把引用的他人 TC-ID 也算计划 TC」同根：门禁数形状不数效力）
+- [x] [2026-12-01] **test-plan 缺 Review Focus 段**：test-plan 只管「计划内的 TC」，没人系统性问「规格没提的输入会不会弄坏程序」。superpowers 计划头部强制一段：规格隐含但未被任何任务测试覆盖的 5 个最危险失败模式，每行 = 输入/条件 + 正常人期待的行为，且每行必须有对应测试落进负责的任务；该节为空 = 检查过没发现，不是跳过检查（源自 writing-plans「审查重点」）—— 建议：test-plan 模板增段
+- [x] [2026-12-01] **proposal 缺「非目标/反目标/替代方案」段**：40+ change 全无 scope 声明的根因是模板没这段（先例）。superpowers brainstorming 的 HARD-GATE（设计文档批准前不许构建）+ 非目标/反目标（哪怕技术上能用也会让这事算失败的东西）+ 实现方案段（考虑过的 2-3 种方式与取舍）值得模板级吸收（源自 brainstorming + 书面设计）—— 建议：proposal 模板增段（纯模板级，成本低）
+- [x] [2026-12-01] **经验库缺「调试方法论」类型**：superpowers systematic-debugging 四阶段（根因调查→模式分析→假设验证→实施）+ 附属技术（root-cause-tracing / defense-in-depth / condition-based-waiting，其中 condition-based-waiting「用条件轮询替代硬编码等待」与本仓错峰判据实战教训同构但未沉淀）+ 「3 次修复失败必须停下来质疑架构，不许第 4 次」值得原样收录为经验类型 —— **前置条件：先修经验库两个已知坑**（per-project 限制 + `experience.py:408` frontmatter 只取第一块，见 skill fstdd-experience-lib-triage），否则收录后字段照样丢
+- [x] [2026-12-01] **缺 spike 通道**（合法一次性验证出口）：FSTDD 流程刚性，无「一次性验证、不走全流程、不保留产出」的合法出口（对照：canon generate 对归档 change 仍会写 proposal.md）。superpowers 的 spike 规则：不写/最少测试、跳过计划实现审查流程、始终标注一次性、**保留其产出 = 新需求须重新走关卡**（源自 brainstorming「用 spike 摸一摸」）—— 流程改造，成本高，需 D哥 单独裁
+- [x] [2026-12-01] **（可选）commit 格式检查**：`(o) check_claims` 只扫 subject 版本号断言，无 commit message 格式规范。superpowers chinese-commit-conventions 核心 = Conventional Commits 中文化（type 英文 + scope/subject 中文，subject 动宾短语 ≤50 字）—— 建议 ci 新增 WARN 级检查项，须遵守「老 change 不爆红」原则（默认 WARN，--strict 才 FAIL）
+
+> **交付映射（2026-12-02 归档）**：上 6 条已全部落地为 4 个 change ——
+> ① 红-绿 ⇒ `2026-12-01-ci-redgreen-commit-checks` 的 (q)；
+> ② Review Focus ⇒ `2026-12-01-proposal-testplan-template-enhance`（test-plan 模板新章「二、审查重点」）；
+> ③ proposal 三段 ⇒ 同 change（`non_goals` / `anti_goals` / `alternatives_considered`，三源同步含 `canon.py` 内嵌常量）；
+> ④ 调试方法论 ⇒ `2026-12-01-experience-debug-methodology`（`experience_type` + 5 条 EDM 经验 + 全局库支持）；
+> ⑤ spike 通道 ⇒ `2026-12-01-spike-channel`（`fstdd new --spike` + 全入口拒绝 + `ci check-spikes`）；
+> ⑥ commit 格式 ⇒ `2026-12-01-ci-redgreen-commit-checks` 的 (r)。
 
 ## 已处理
 

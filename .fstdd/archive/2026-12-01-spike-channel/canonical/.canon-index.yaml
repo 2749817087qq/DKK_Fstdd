@@ -1,0 +1,9 @@
+designs: {}
+proposals:
+  2026-12-01-spike-channel: proposals/2026-12-01-spike-channel.yaml
+specs:
+  agent:
+    2026-12-01-spike-channel: specs/agent/2026-12-01-spike-channel.yaml
+  code:
+    spike-channel: specs/code/spike-channel.yaml
+version: '2.9'

@@ -280,6 +280,11 @@ def _setup_exp_dir(tmp_path: Path) -> Path:
     """Setup minimal experience directory."""
     exp_dir = tmp_path / ".fstdd" / "experiences"
     exp_dir.mkdir(parents=True)
+    # 2026-12-01：add 默认写全局库 ⇒ 把 global_dir 指到本 fixture 库（同目录去重为单库）
+    cfg_dir = tmp_path / ".fstdd" / "config.d"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.yaml").write_text(
+        "experience:\n  global_dir: .fstdd/experiences\n", encoding="utf-8")
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.chdir(tmp_path)
     return exp_dir

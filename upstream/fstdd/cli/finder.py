@@ -71,6 +71,63 @@ def find_change_dir(name: Optional[str] = None, project_root: Optional[Path] = N
 ARCHIVED_REJECT_TEMPLATE = "  已归档：{name}（{archive_path}）；如需修改请先 fstdd rollback {name}"
 
 
+# ---------------------------------------------------------------------------
+# spike 通道（2026-12-01-spike-channel）
+# ---------------------------------------------------------------------------
+# 落点 `.fstdd/changes/_spikes/<date>-<name>/`：`find_change_dir` 只扫 `changes/`
+# **一层**且要求 `.fstdd.yaml`，`_spikes` 自身没有该文件 ⇒ 整个子树对既有解析器
+# 天然不可见。隔离靠「目录形状」而不是「每个读入口加 if spike」。
+SPIKE_ROOT = "_spikes"
+
+#: spike 拒绝文案（三要素：是什么 / 为什么不 / 怎么办）。
+SPIKE_REJECT_TEMPLATE = (
+    "  {name} 是 spike（{path}）：spike 不走门（无 phase/gate/archive 语义）；"
+    "保留产物请起正式 change 重走关卡"
+)
+
+
+def find_spike_dir(name: Optional[str] = None,
+                   project_root: Optional[Path] = None) -> Optional[Path]:
+    """解析 spike 目录（专用入口，与 `find_change_dir` 互不重叠）。
+
+    - ``name`` 非空：精确名 / 后缀匹配；含路径分隔符或 ``..`` 一律拒绝（复用
+      `_resolve_in` 的防逃逸语义 —— spike 同样不得被 `..` 解析到别处）。
+    - ``name`` 为空：取最近修改的一个（与「当前 change」语义对齐）。
+
+    ⚠️ spike 目录**不**被 `find_change_dir` 解析（它只扫 `changes/` 一层），
+    这是隔离的实现方式，不是遗漏。
+    """
+    if project_root is None:
+        project_root = Path.cwd()
+    base = project_root / ".fstdd" / "changes" / SPIKE_ROOT
+    if name:
+        return _resolve_in(base, name)
+    if not base.exists():
+        return None
+    spikes = [d for d in base.iterdir() if d.is_dir() and (d / ".fstdd.yaml").exists()]
+    if not spikes:
+        return None
+    return sorted(spikes, key=lambda d: d.stat().st_mtime, reverse=True)[0]
+
+
+def spike_reject_message(name: Optional[str],
+                         project_root: Optional[Path] = None) -> Optional[str]:
+    """若 `name` 解析到 spike，返回拒绝文案；否则返回 None（调用方继续原逻辑）。
+
+    ⚠️ ``name`` 为空时**恒**返回 None：空名语义是「最近的在办 change」，与 spike
+    无关。若在此处回落「最近修改的 spike」，仓里躺着任意一个旧 spike 时，
+    ``fstdd gate approve``（不带名字）就会报「某某是 spike」—— 用户从未提及那个
+    名字，文案把人带偏（实测自查发现）。
+    """
+    if not name:
+        return None
+    hit = find_spike_dir(name, project_root)
+    if hit is None:
+        return None
+    rel = (Path(".fstdd") / "changes" / SPIKE_ROOT / hit.name).as_posix()
+    return SPIKE_REJECT_TEMPLATE.format(name=hit.name, path=rel)
+
+
 def require_active_change_dir(name: Optional[str] = None,
                              project_root: Optional[Path] = None) -> Path:
     """**写路径专用**：要求 change 处于在办（active）状态。
@@ -94,6 +151,12 @@ def require_active_change_dir(name: Optional[str] = None,
 
     hit = find_change_dir(name, project_root, include_archive=True)
     if hit is None:
+        # spike 不走门：先于「找不到」给出专用文案（否则用户只看到「找不到 change」，
+        # 会误以为目录建错了，而不是「这个目录本来就不接受门禁操作」）
+        spike_msg = spike_reject_message(name, project_root)
+        if spike_msg:
+            print(spike_msg)
+            sys.exit(1)
         print(f"  找不到 change: {name or '(未指定)'}")
         sys.exit(1)
 

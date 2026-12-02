@@ -1,0 +1,17 @@
+# pending-adjustments.yaml — BUILD 期设计偏离记录
+adjustments:
+  - id: ADJ-001
+    severity: major
+    discovered_at: "2026-12-01T01:40:00+00:00"
+    original_design: "REQ-003 / design 决策：模板为**双份**（.fstdd/templates/ 与 upstream/.fstdd/templates/），零漂移即可"
+    actual: "模板实为**三源**：`fstdd new` 的 scaffold 源是 canon.py 内嵌常量 CANONICAL_PROPOSAL_TEMPLATE；两个 .yaml 文件只是「本仓副本 / 安装源」，不被 new 消费"
+    reason: "实测 `grep CANONICAL_PROPOSAL_TEMPLATE` 显示 canon.py:211 与 batch.py:462 使用内嵌常量；`.fstdd/templates/canonical/proposal.yaml` 仅由 init.py 复制为参考文件。不同步常量 ⇒ 新 change 骨架永远拿不到三段，本 change 等于无效"
+    evidence:
+      - "observed_at=2026-12-01T01:38:00+00:00 source=upstream/fstdd/cli/commands/canon.py:211 / batch.py:462（grep 实读）"
+      - "observed_at=2026-12-01T01:38:00+00:00 source=upstream/tests/test_evidence_ops.py:13-16 docstring「三处必须同步改」（EXP-20260915-B2）"
+    impact: "新增第三处改动 + scope.paths 追加 `upstream/fstdd/cli/commands/canon.py`、`upstream/tests/`；行为影响：新 change 骨架将带三段（预期收益，非退化）"
+    decided_by: "BUILD 期按 EXP-20260915-B2 既有结论处理（同步三源是 REQ-003 的正确解读，非范围蔓延）"
+    needs_user_ack: false
+    acked_at: "2026-12-02T04:47:00+00:00"
+    acked_by: "D哥"
+    acked_evidence: "D哥 于 Gate 3 验收时明确认可（AskUserQuestion「两个 major 级设计偏离是否认可」→「都认可」）。同批 Gate 3 已 approve（--confirmed-by dialog）。"

@@ -28,10 +28,15 @@ def _resolve_change_dir(project_root: Path, change_name: str) -> Path:
     （canon verify 报 not found、canon generate 还会在 changes/ 下建出幻影目录）。
     未解析到时回落原路径，错误文案与既有行为保持一致。
     """
-    from ..finder import find_change_dir
+    from ..finder import find_change_dir, spike_reject_message
     found = find_change_dir(change_name, project_root, include_archive=True)
     if found is not None:
         return found
+    # spike 产物不入 canon：给出专用拒绝文案（否则回落路径后只报 not found）
+    spike_msg = spike_reject_message(change_name, project_root)
+    if spike_msg:
+        print(spike_msg)
+        sys.exit(1)
     return project_root / ".fstdd" / "changes" / change_name
 
 
@@ -109,6 +114,20 @@ capabilities:
   modified:
     - name: "TODO"
       description: "TODO: 修改能力说明"
+
+# ===== 非目标 / 反目标 / 替代方案（2026-12-01-proposal-testplan-template-enhance）=====
+# 三段解决同一类失败：范围蔓延，以及「压根没想过还有别的做法」。
+# MUST 填写或显式声明跳过；留空 `- ""` 视为未填，Gate 1 前须补齐。
+non_goals:
+  - "TODO: 本 change 明确不做的事（写下后能用来拒绝一个合理的追加请求）"
+
+anti_goals:
+  - "TODO: 哪怕技术上能做到，做了就算本 change 失败的行为/退化"
+
+alternatives_considered:
+  - option: "TODO: 曾认真考虑过的替代方案"
+    tradeoff: "TODO: 它的主要代价/收益权衡"
+    rejected_because: "TODO: 排除原因（写不出原因 = 没真考虑过）"
 
 success_criteria:
   - "TODO: 可验证的成功标准 1"

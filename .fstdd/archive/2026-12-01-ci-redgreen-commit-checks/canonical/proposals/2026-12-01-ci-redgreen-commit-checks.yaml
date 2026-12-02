@@ -1,0 +1,108 @@
+# 2026-12-01-ci-redgreen-commit-checks.yaml — Canonical Proposal (YAML-first, V2.9)
+# AI 起草、AI 修改、AI 消费。Human View 由 `stdd canon generate` 生成。
+# 来源: superpowers-zh v1.9.1 深度对照分析（backlog 2026-12-01 条目 1+6）
+
+meta:
+  change_id: "2026-12-01-ci-redgreen-commit-checks"
+  title: "ci 新增检查项：红-绿回归验证（WARN 级）+ commit 格式检查（WARN 级）"
+  created: "2026-11-30T16:08:38+00:00"
+  status: draft
+  version: "2.9"
+
+why:
+  problem: |
+    FSTDD 门禁的两个「数形状不数效力」缺口：
+    ① 红-绿回归验证缺口：门禁与 TC 覆盖检查只验证测试通过，从不验证测试能否失败。
+    永真测试（断言写歪、mock 了自己、断言恒真）在 FSTDD 全绿——门禁数的是测试
+    的形状（存在、被引用），不是测试的效力（真的在测东西）。superpowers 硬规则：
+    回归测试必须「编写→通过→回退修复→必须失败→恢复→通过」，未经红-绿验证的
+    不算回归测试。
+    ② commit 格式缺口：`check_claims (o)` 只扫 commit subject 里的版本号断言，
+    无 commit message 格式规范检查。Conventional Commits 中文化（type 英文 +
+    scope/subject 中文、动宾短语）是本仓实际遵循的惯例（git log 实证：
+    feat(ci)/chore(skills)/fix(skills)），但无机制保障。
+  evidence:
+    observed_at: "2026-11-30T16:02:00+00:00"
+    observed_base_git_sha: "6c1a57543312b2bfb0da21df67c9cf2ac0348759"
+    details: |
+      superpowers-zh v1.9.1（源码留档 E:/FSTDD/_tmp2/spz-pkg/package/skills/）：
+      - test-driven-development SKILL.md 铁律：没有失败的测试就不写生产代码；红-绿
+        循环 = 编写→运行验证失败→最少实现→运行验证通过。
+      - verification-before-completion SKILL.md：回归测试有效性 = 红-绿循环已验证；
+        「我写了回归测试」（没有经过红-绿验证）不够格。
+      - chinese-commit-conventions SKILL.md：Conventional Commits 中文适配规范。
+      本仓佐证：upstream/fstdd/cli/commands/ci.py 的检查项无测试效力验证；
+      git log（6c1a575/5bb5483/bd6dfe1）符合 type(scope): 中文描述 惯例但无检查。
+
+what_changes:
+  - description: "ci check-failures 新增检查项 (q) check_regression_red_green：对 BUILD 相位新增/修改的测试文件，要求 test-plan 或 gate evidence 附「回退验证」证据（回退被测修复→测试必须失败→恢复→通过）；无证据 ⇒ WARN（--strict 时 FAIL），老 change 无该段 ⇒ SKIP"
+    type: new
+  - description: "ci check-failures 新增检查项 (r) check_commit_format：BUILD/DELIVER 相位新 commit 的 subject 按 Conventional Commits 中文化格式检查（type(scope): 动宾短语，type 枚举 feat/fix/docs/style/refactor/perf/test/chore/ci/revert）；不合规 ⇒ WARN（--strict 时 FAIL）"
+    type: new
+
+capabilities:
+  new:
+    - name: "ci-red-green-check"
+      description: "门禁新增红-绿回归验证检查：测试不仅要通过，还要证明能失败"
+    - name: "ci-commit-format-check"
+      description: "门禁新增 commit 格式检查（WARN 级）"
+  modified:
+    - name: ""
+      description: ""
+
+scope:
+  mode: strict
+  paths:
+    - "upstream/fstdd/cli/commands/ci.py"
+    - "upstream/tests/"
+    - "upstream/fstdd/cli/__init__.py"   # --strict 开关注册
+    # BUILD 期补入（ADJ-001）：(q) 的判据载体 = test-plan 的「红-绿验证证据」段。
+    # 模板原本没有该段 ⇒ (q) 对所有 change 恒 SKIP。补段后这两条从 exempt 移入 paths。
+    - ".fstdd/templates/test-plan.md"
+    - "upstream/.fstdd/templates/test-plan.md"
+
+  # 同批次并行 change 的改动：显式申报「不属我」（scope.exempt，2026-11-13 机制）
+  exempt:
+    - ".fstdd/templates/canonical/proposal.yaml"
+    - "upstream/.fstdd/templates/canonical/proposal.yaml"
+    - "upstream/fstdd/cli/commands/canon.py"
+    - "upstream/fstdd/cli/commands/archive.py"
+    - "upstream/fstdd/cli/commands/experience.py"
+    - "upstream/fstdd/cli/commands/new.py"
+    - "upstream/fstdd/cli/finder.py"
+constraints:
+  - "老 change 不爆红原则：两项新检查默认 WARN，仅 --strict 升 FAIL；对无对应声明段的老 change 输出 SKIP"
+  - "全量门禁通过率不得劣化：新增检查项在现有 957 用例基线上零新增 FAIL"
+  - "检查项编号接续现有编号序列，注意 backlog 既存项「(m) 空缺」——本 change 顺延用 (q)/(r)，(m) 补缺属另一 backlog 项"
+
+stakeholders:
+  - "FSTDD 框架维护者（D哥）"
+
+risk_areas:
+  - capability: "ci-red-green-check"
+    risk: "回退验证证据无法静态校验真伪（evidence 文本可伪造）"
+    mitigation: "首版只校验「证据段存在 + 关联 TC-ID 有效」，效力审计留给后续 mutation 抽查 change"
+  - capability: "ci-commit-format-check"
+    risk: "格式误报干扰正常工作流（中文 subject 切词误判）"
+    mitigation: "正则宽松设计（type 枚举 + 冒号后非空即可），先跑一周观察误报率再收紧"
+
+non_goals:
+  - "不做 mutation testing 全自动集成（成太高，本 change 只做 evidence 声明式检查；自动 mutation 属后续）"
+  - "不改 gate approve --evidence 的 [F] 标签协议（闸1 断言证据协议不动，只增检查项）"
+
+critical:
+  is_critical: false
+  risk_assessment:
+    safety_critical: false
+    financial: false
+    cross_system: false
+
+anchoring:
+  level: L1
+  reference_changes: []
+  anchor_implementations: []
+
+success_criteria:
+  - "ci check-failures 对含永真测试演示场景的测试仓库输出 WARN（红-绿证据缺失）"
+  - "ci check-failures 对不合规 commit subject 输出 WARN，合规 subject 不误报"
+  - "全量门禁 957 用例零新增 FAIL（新增检查项全为 WARN/SKIP 路径）"

@@ -8,12 +8,28 @@ from pathlib import Path
 
 # ── B4: experience.py ──
 
+def _pin_global_experiences(tmp_path: Path) -> None:
+    """把全局经验库指到本 fixture 库，避免 add 写进真实 HOME。
+
+    2026-12-01 起 `experience add` 默认写**全局库**（`~/.fstdd/experiences`）。
+    测试若不管这一步，会把 fixture 条目落进开发机的 HOME —— 实测污染 96 条
+    并留下陈旧锁文件，后续所有 add 卡在锁等待 20s 后崩。
+    把 `experience.global_dir` 指到项目库即可：`_experience_dirs` 同路径去重为单库，
+    语义与改动前完全一致。
+    """
+    cfg_dir = tmp_path / ".fstdd" / "config.d"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.yaml").write_text(
+        "experience:\n  global_dir: .fstdd/experiences\n", encoding="utf-8")
+
+
 class TestExpProvenance:
     def test_add_default_provenance(self, tmp_path, monkeypatch):
         """New experience defaults to ai-inferred."""
         exp_dir = tmp_path / ".fstdd" / "experiences"
         exp_dir.mkdir(parents=True)
         monkeypatch.chdir(tmp_path)
+        _pin_global_experiences(tmp_path)
         from fstdd.cli.commands.experience import cmd_experience
         import argparse
         args = argparse.Namespace(
@@ -33,6 +49,7 @@ class TestExpProvenance:
         exp_dir = tmp_path / ".fstdd" / "experiences"
         exp_dir.mkdir(parents=True)
         monkeypatch.chdir(tmp_path)
+        _pin_global_experiences(tmp_path)
         from fstdd.cli.commands.experience import cmd_experience
         import argparse
         # Add experience

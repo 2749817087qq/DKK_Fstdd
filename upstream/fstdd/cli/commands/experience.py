@@ -213,6 +213,40 @@ def _get_experiences_dir(project_root: Path) -> Path:
     return project_root / exp_dir
 
 
+def _get_global_experiences_dir(project_root: Path) -> Path:
+    """全局经验库目录（坑① 修复：跨项目可见）。
+
+    优先级：`config.d` 的 `experience.global_dir` > 默认 `~/.fstdd/experiences`。
+    相对路径按 **project_root** 解析（而非 cwd）—— 测试与自包含部署常把它指到仓内。
+    """
+    from ..utils import read_config
+    try:
+        config = read_config(project_root) or {}
+    except Exception:  # noqa: BLE001 —— 配置坏掉不能拖垮读路径，回落默认
+        config = {}
+    raw = (config.get("experience", {}) or {}).get("global_dir")
+    if raw:
+        p = Path(str(raw)).expanduser()
+        return p if p.is_absolute() else project_root / p
+    return Path.home() / ".fstdd" / "experiences"
+
+
+def _experience_dirs(project_root: Path) -> list[Path]:
+    """经验库搜索目录，**全局优先**（同 ID 冲突取全局）。
+
+    去重：`experience.global_dir` 显式指向项目目录时只返回一份，
+    否则同一批文件会被加载两次（表现为「重复条目」而非报错）。
+    """
+    project_dir = _get_experiences_dir(project_root)
+    global_dir = _get_global_experiences_dir(project_root)
+    try:
+        if global_dir.resolve() == project_dir.resolve():
+            return [project_dir]
+    except OSError:
+        pass
+    return [global_dir, project_dir]
+
+
 def _ensure_dir(exp_dir: Path) -> None:
     exp_dir.mkdir(parents=True, exist_ok=True)
 
@@ -545,32 +579,44 @@ def _format_table(experiences: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _cmd_list(args: argparse.Namespace, exp_dir: Path) -> None:
-    index = _load_index(exp_dir)
+def _cmd_list(args: argparse.Namespace, exp_dir: Path, extra_dirs=None) -> None:
+    dirs = [exp_dir] + [d for d in (extra_dirs or []) if d != exp_dir]
+    index = _merged_index(dirs)
     show_all = getattr(args, "all", False)
     experiences = []
-    for exp_file in _iter_experience_files(exp_dir):
-        data = _load_experience(exp_file)
-        if data is None:
-            continue
+    seen_ids = set()
+    for d in dirs:
+        for exp_file in _iter_experience_files(d):
+            data = _load_experience(exp_file)
+            if data is None:
+                continue
 
-        # Hide retired by default
-        if not show_all and data.get("lifecycle_state") == "retired":
-            continue
+            # 全局优先：先加载的目录先占位，后续同 ID 条目跳过（不覆盖）
+            eid = data.get("experience_id") or exp_file.stem
+            if eid in seen_ids:
+                continue
+            seen_ids.add(eid)
 
-        if args.category and data.get("category") != args.category:
-            continue
-        if args.language and data.get("language") != args.language:
-            continue
-        if args.lifecycle and data.get("lifecycle_state") != args.lifecycle:
-            continue
-        if args.severity and data.get("severity") != args.severity:
-            continue
-        # V2.7: provenance filter
-        if getattr(args, "provenance", None) and data.get("provenance") != args.provenance:
-            continue
+            # Hide retired by default
+            if not show_all and data.get("lifecycle_state") == "retired":
+                continue
 
-        experiences.append(data)
+            if args.category and data.get("category") != args.category:
+                continue
+            if args.language and data.get("language") != args.language:
+                continue
+            if args.lifecycle and data.get("lifecycle_state") != args.lifecycle:
+                continue
+            if args.severity and data.get("severity") != args.severity:
+                continue
+            # V2.7: provenance filter
+            if getattr(args, "provenance", None) and data.get("provenance") != args.provenance:
+                continue
+            # 2026-12-01：经验类型过滤（如 debugging）
+            if getattr(args, "experience_type", None) and data.get("experience_type") != args.experience_type:
+                continue
+
+            experiences.append(data)
 
     if args.format == "json":
         print(json.dumps(experiences, ensure_ascii=False, indent=2, default=_json_default))
@@ -583,7 +629,8 @@ def _cmd_list(args: argparse.Namespace, exp_dir: Path) -> None:
         print()
 
 
-def _cmd_add(args: argparse.Namespace, exp_dir: Path, project_root: Path | None = None) -> None:
+def _cmd_add(args: argparse.Namespace, exp_dir: Path, project_root: Path | None = None,
+             other_dirs=None) -> None:
     if args.category not in VALID_CATEGORIES:
         print(f" 无效的 category: '{args.category}'")
         print(f" 有效值: {', '.join(VALID_CATEGORIES)}")
@@ -596,7 +643,19 @@ def _cmd_add(args: argparse.Namespace, exp_dir: Path, project_root: Path | None 
     with _index_lock(exp_dir):
         index = _load_index(exp_dir, _locked=True)
 
-        eid = _next_id(index, project_root)
+        # 跨库 ID 唯一：以所有库的最大 last_id 为分配基准。全局库若是新建的，
+        # last_id 从 0 起算 ⇒ 直接分配会与项目库既有 ID 撞号，而合并视图里
+        # 同 ID 条目会被**静默遮蔽**（表现为「新写的经验看不见」）。
+        alloc_index = index
+        if other_dirs:
+            base = int(index.get("last_id", 0) or 0)
+            for d in other_dirs:
+                if not Path(d).is_dir():
+                    continue
+                base = max(base, int((_load_index(d) or {}).get("last_id", 0) or 0))
+            alloc_index = dict(index)
+            alloc_index["last_id"] = base
+        eid = _next_id(alloc_index, project_root)
         today = datetime.now().strftime("%Y-%m-%d")
 
         frontmatter = {
@@ -623,6 +682,8 @@ def _cmd_add(args: argparse.Namespace, exp_dir: Path, project_root: Path | None 
             # V2.7: provenance tracking
             "provenance": getattr(args, "provenance", None) or "ai-inferred",
             "provenance_weight": _provenance_weight(args),
+            # 2026-12-01-experience-debug-methodology：经验类型（如 debugging）
+            "experience_type": getattr(args, "experience_type", None) or "",
         }
 
         body = args.body or ""
@@ -640,8 +701,99 @@ def _cmd_add(args: argparse.Namespace, exp_dir: Path, project_root: Path | None 
     print(f" 经验已创建: {eid} ({CATEGORY_LABELS.get(args.category, args.category)})")
 
 
-def _cmd_stats(args: argparse.Namespace, exp_dir: Path) -> None:
-    index = _load_index(exp_dir)
+def _merged_index(dirs) -> dict:
+    """合并多个经验库索引（总量 / 分类 / 语言 / 严重度 / 生命周期 / last_id）。
+
+    为什么合并**索引**而不是重新扫文件：`stats` 的 JSON 输出被外部消费方按
+    `by_category` 等键读取，重扫会丢键。合并索引保持 schema 不变。
+    """
+    merged = {
+        "total": 0, "last_id": 0,
+        "by_category": {}, "by_language": {}, "by_severity": {}, "by_lifecycle": {},
+    }
+    total_fallback = 0
+    for d in dirs:
+        # 目录不存在时**不能**调 _load_index：它会走 _rebuild_index → 建锁文件，
+        # 在不存在的目录上失败并静默 sys.exit(1)（实测：全局库未初始化时 stats 直接退出 1）
+        if not Path(d).is_dir():
+            continue
+        idx = _load_index(d) or {}
+        merged["last_id"] = max(merged["last_id"], int(idx.get("last_id", 0) or 0))
+        total_fallback += int(idx.get("total", 0) or 0)
+        for key in ("by_category", "by_language", "by_severity", "by_lifecycle"):
+            for k, ids in (idx.get(key) or {}).items():
+                bucket = merged[key].setdefault(k, [])
+                for i in (ids or []):
+                    if i not in bucket:
+                        bucket.append(i)
+    merged["total"] = sum(len(v) for v in merged["by_category"].values()) or total_fallback
+    return merged
+
+
+def _cmd_migrate_global(args: argparse.Namespace, project_root: Path) -> None:
+    """把项目经验库条目**复制**到全局库（幂等：同 ID 已存在则跳过）。
+
+    只复制不移动：迁移中途失败可原样回滚，项目库仍是完整备份。
+    破坏性最小是硬要求 —— 这批条目是 112 条已回传的实测经验。
+    """
+    project_dir = _get_experiences_dir(project_root)
+    global_dir = _get_global_experiences_dir(project_root)
+    try:
+        same = project_dir.resolve() == global_dir.resolve()
+    except OSError:
+        same = False
+    if same:
+        print(" 项目经验库与全局库指向同一目录，无需迁移")
+        return
+
+    files = _iter_experience_files(project_dir)
+    if not files:
+        print(f" 项目经验库为空（{project_dir}），无需迁移")
+        return
+
+    dry = bool(getattr(args, "dry_run", False))
+    _ensure_dir(global_dir)
+
+    copied, skipped, failed = 0, 0, 0
+    with _index_lock(global_dir):
+        index = _load_index(global_dir, _locked=True)
+        existing = set()
+        for f in _iter_experience_files(global_dir):
+            d = _load_experience(f)
+            existing.add((d or {}).get("experience_id") or f.stem)
+
+        for f in files:
+            data = _load_experience(f)
+            if data is None:
+                failed += 1
+                continue
+            eid = data.get("experience_id") or f.stem
+            if eid in existing:
+                skipped += 1
+                continue
+            if not dry:
+                _atomic_write_text(global_dir / f"{eid}.md", f.read_text(encoding="utf-8"))
+                _index_add_entry(index, eid, data)
+                existing.add(eid)
+            copied += 1
+
+        if not dry and copied:
+            nums = [int(e.split("-")[-1]) for e in existing if e.split("-")[-1].isdigit()]
+            index["last_id"] = max([int(index.get("last_id", 0) or 0)] + nums)
+            index["total"] = sum(len(v) for v in index.get("by_category", {}).values())
+            _save_index(global_dir, index)
+
+    prefix = "[DRY-RUN] 将" if dry else "已"
+    print(f" {prefix}复制 {copied} 条 / 跳过（已存在）{skipped} 条 / 解析失败 {failed} 条")
+    print(f"   源: {project_dir}")
+    print(f"   目标: {global_dir}")
+    if dry:
+        print(" [DRY-RUN] 文件系统未发生变化")
+
+
+def _cmd_stats(args: argparse.Namespace, exp_dir: Path, extra_dirs=None) -> None:
+    dirs = [exp_dir] + [d for d in (extra_dirs or []) if d != exp_dir]
+    index = _merged_index(dirs) if len(dirs) > 1 else _load_index(exp_dir)
 
     if args.format == "json":
         print(json.dumps(index, ensure_ascii=False, indent=2, default=_json_default))
@@ -1711,16 +1863,25 @@ def cmd_experience(args: argparse.Namespace) -> None:
     _WRITE_SUBCOMMANDS = {
         "add", "export", "pull", "verify", "deposit",
         "retire", "extract", "review", "share", "curate", "auto-deposit",
+        "migrate-global",
     }
     if subcommand in _WRITE_SUBCOMMANDS and dry_run_preview(args, f"experience {subcommand}"):
         return
 
+    # 全局优先（坑① 修复）：dirs[0] = 全局库，dirs[-1] = 项目库
+    dirs = _experience_dirs(project_root)
+
     if subcommand == "list":
-        _cmd_list(args, exp_dir)
+        _cmd_list(args, dirs[0], extra_dirs=dirs[1:])
     elif subcommand == "add":
-        _cmd_add(args, exp_dir, project_root)
+        if getattr(args, "project_local", False):
+            _cmd_add(args, dirs[-1], project_root, other_dirs=[dirs[0]])
+        else:
+            _cmd_add(args, dirs[0], project_root, other_dirs=[dirs[-1]])
+    elif subcommand == "migrate-global":
+        _cmd_migrate_global(args, project_root)
     elif subcommand == "stats":
-        _cmd_stats(args, exp_dir)
+        _cmd_stats(args, dirs[0], extra_dirs=dirs[1:])
     elif subcommand == "export":
         _cmd_export(args, exp_dir)
     elif subcommand == "pull":

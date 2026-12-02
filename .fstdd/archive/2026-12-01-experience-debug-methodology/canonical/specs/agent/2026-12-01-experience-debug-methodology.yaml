@@ -1,0 +1,62 @@
+# agent_spec.yaml — Agent 验证规格（Canonical YAML）
+
+meta:
+  task_id: "experience-debug-methodology-verify"
+  change_id: "2026-12-01-experience-debug-methodology"
+  created: "2026-11-30T16:08:41+00:00"
+  task_type: code
+  system: "fstdd experience 子命令（双源叠加存储 / migrate-global / debugging 条目）"
+
+preconditions:
+  - "experience.py 双源叠加 + migrate-global + add 默认全局已实现"
+  - "5 条 debugging 方法论条目数据文件已创建"
+  - "既有 92 条本仓经验未被移动（迁移前状态）"
+
+steps:
+  - id: CP-1
+    description: "双源叠加读取：全局优先去重"
+    action: "pytest upstream/tests/commands/ -k 'experience and (global or dual or overlay)' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-2
+    description: "迁移幂等 + 快照对照：迁移前后 ID 集合与字段数一致，项目目录原位保留"
+    action: "pytest upstream/tests/commands/ -k 'migrate' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-3
+    description: "HOME 不可写降级：纯项目行为等于现状"
+    action: "pytest upstream/tests/commands/ -k 'experience and (home or degrade or fallback)' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-4
+    description: "debugging 条目可见 + 既有坑②回归全绿"
+    action: "fstdd experience list --category debugging 2>&1 | wc -l（≥5 条） && pytest upstream/tests/commands/test_experience_parser.py -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-5
+    description: "索引重写验证：跑 list 后 git status 只动预期索引文件（异常则 checkout 回退）"
+    action: "fstdd experience list >/dev/null; git status --porcelain .fstdd/experiences/ ~/.fstdd/ 2>/dev/null | wc -l"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-6
+    description: "全量门禁回归：957 用例零新增 FAIL（控制台 UTF-8 + PYTHONUTF8=1）"
+    action: "PYTHONUTF8=1 PYTHONIOENCODING=utf-8 pytest upstream/tests/ -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git checkout -- upstream/fstdd/cli/commands/experience.py upstream/tests/"
+    - "全局目录迁移副本用 fstdd experience 自带清理或 mv 移出（safe-delete 拦 rm）"
+    - "项目目录原件未动（迁移为复制非移动），无需回滚"

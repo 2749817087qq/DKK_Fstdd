@@ -28,6 +28,7 @@ def _setup_experiences_dir(project_root: Path) -> Path:
     exp_config.write_text("""
 experience:
   dir: .fstdd/experiences
+  global_dir: .fstdd/experiences
   auto_record:
     enabled: true
     min_confidence: 0.5
@@ -878,6 +879,7 @@ class TestExperienceGracefulDegradation:
         (tmp_path / ".fstdd" / "config.d" / "experience.yaml").write_text("""
 experience:
   dir: .fstdd/experiences
+  global_dir: .fstdd/experiences
   auto_record:
     enabled: true
     min_confidence: 0.5
@@ -909,6 +911,7 @@ experience:
         (tmp_path / ".fstdd" / "config.d" / "experience.yaml").write_text("""
 experience:
   dir: .fstdd/experiences
+  global_dir: .fstdd/experiences
   auto_record:
     enabled: true
     min_confidence: 0.5

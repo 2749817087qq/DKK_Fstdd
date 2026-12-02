@@ -1,0 +1,65 @@
+# spec.yaml — 行为规格（Canonical YAML）
+# capability: experience-global-storage（坑①全局+项目叠加存储）
+
+meta:
+  capability: "experience-global-storage"
+  change_id: "2026-12-01-experience-debug-methodology"
+  created: "2026-11-30T16:08:38+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "读取双源叠加：experience list/stats 合并全局目录（~/.fstdd/experiences/ 或 experience.global_dir 配置）与项目目录，全局优先（同 ID 冲突取全局）"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 proposal what_changes#1（D哥 裁定坑①一并修）+ design.md 决策 1"
+        given: "全局目录存在条目 A/B，项目目录存在条目 B/C（B 同 ID 冲突，全局 B 与项目 B 字段不同）"
+        when: "执行 fstdd experience list"
+        then: "输出 SHALL 含 3 个条目（A/B/C），其中 B SHALL 为全局版本（全局优先）"
+        and:
+          - "输出条目顺序 SHALL 稳定（按 ID 排序或全局先于项目）"
+          - "stats 计数 SHALL 以去重后视图为准"
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 design.md 决策 1 备选 A 排除理由（项目目录原位保留，回传链路零感知）"
+        given: "仅项目目录有条目，全局目录不存在"
+        when: "执行 fstdd experience list"
+        then: "SHALL 输出全部项目条目（行为等于现状，零回归）"
+      - id: SC-003
+        confidence: medium
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 design.md 风险表（HOME 不可写降级）"
+        given: "HOME 环境变量不存在或 ~/.fstdd/ 不可写（CI 容器场景）"
+        when: "执行 fstdd experience list"
+        then: "SHALL 降级为纯项目目录（行为等于现状）并 SHALL 输出 WARN 提示全局源禁用"
+
+  - id: REQ-002
+    description: "写入分流：experience add 默认写全局目录；--project-local 标志显式写项目目录"
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 design.md 决策 1（方法论类条目天然跨项目，默认全局）"
+        given: "全局目录可写"
+        when: "执行 fstdd experience add <条目>"
+        then: "新条目文件 SHALL 落在全局目录，且 fstdd experience list 在任意项目内 SHALL 可见该条目"
+        and:
+          - "执行 fstdd experience add <条目> --project-local 时 SHALL 落项目目录"
+
+  - id: REQ-003
+    description: "迁移工具：experience migrate-global 将项目目录条目复制（非移动）到全局，幂等（同 ID 已存在跳过）"
+    scenarios:
+      - id: SC-005
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 proposal constraints#1（D哥 裁定：迁移前后条目数/字段数逐一对照 + 幂等）"
+        given: "项目目录含 92 条 EXP 条目，全局目录为空"
+        when: "执行 fstdd experience migrate-global"
+        then: "全局目录 SHALL 出现 92 个条目副本，项目目录 92 个原文件 SHALL 原位保留（不删不移）"
+        and:
+          - "再次执行 fstdd experience migrate-global SHALL 零新增零报错（同 ID 跳过，幂等）"
+          - "迁移输出 SHALL 回显「迁移 N 条 / 跳过 M 条（已存在）」"
+      - id: SC-006
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 proposal success_criteria#2（快照逐一对照零丢失）"
+        given: "迁移前已用 experience list --format json 做快照（ID+字段数）"
+        when: "迁移完成后再次快照并逐条 diff"
+        then: "两快照的 ID 集合与每条字段数 SHALL 完全一致（零丢失零变异）"

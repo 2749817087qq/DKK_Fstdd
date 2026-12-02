@@ -1,0 +1,107 @@
+# 2026-12-01-proposal-testplan-template-enhance.yaml — Canonical Proposal (YAML-first, V2.9)
+# AI 起草、AI 修改、AI 消费。Human View 由 `stdd canon generate` 生成。
+# 来源: superpowers-zh v1.9.1 深度对照分析（backlog 2026-12-01 条目 2+3）
+
+meta:
+  change_id: "2026-12-01-proposal-testplan-template-enhance"
+  title: "proposal/test-plan 模板增强：非目标/反目标/替代方案段 + Review Focus 段"
+  created: "2026-11-30T16:08:38+00:00"
+  status: draft
+  version: "2.9"
+
+why:
+  problem: |
+    FSTDD 两大模板存在结构性缺口：
+    ① proposal 模板缺「非目标/反目标/替代方案」段。历史先例：40+ change 全无
+    scope 声明的根因就是模板没 scope 段（v3.6.0 补）——「模板没这段，AI 就不写这段」
+    是已验证的行为规律。proposal 只写「要做什么」，不写「明确不做什么、哪怕技术上
+    能做也算失败的边界、考虑过但放弃的替代方案」，导致范围蔓延在 UNDERSTAND 阶段
+    无处拦截，只能靠闸2 范围锁在 DELIVER 阶段事后补救。
+    ② test-plan 模板缺「Review Focus（审查重点）」段。test-plan 只管「计划内的 TC」，
+    无人系统性追问「规格没提的输入会不会弄坏程序」。已知缺陷同根：TC 覆盖检查把
+    test-plan 里引用的他人 TC-ID 也算计划 TC（门禁数形状不数效力）——规格隐含的
+    失败模式（如空输入、并发、超时边界）没有任何机制保证被测试覆盖。
+  evidence:
+    observed_at: "2026-11-30T16:02:00+00:00"
+    observed_base_git_sha: "6c1a57543312b2bfb0da21df67c9cf2ac0348759"
+    details: |
+      superpowers-zh v1.9.1（npm tarball 全文通读 21 skill / 5013 行，源码留档
+      E:/FSTDD/_tmp2/spz-pkg/package/skills/）：
+      - writing-plans SKILL.md 计划头部强制「审查重点（Review Focus）」段：规格隐含
+        但未被任何任务测试覆盖的 5 个最危险失败模式，每行 = 输入/条件 + 正常人期待
+        的行为，且每行必须有对应测试落进负责的任务；该节为空 = 检查过没发现，不是
+        跳过检查。
+      - brainstorming SKILL.md 书面设计要求涵盖：目标、非目标、反目标（哪怕技术上
+        能用也会让这件事算失败的东西）、实现方案（考虑过的 2-3 种方式与取舍）。
+      本仓佐证：.fstdd/templates/canonical/proposal.yaml 现仅有 non_goals:（空列表
+      占位），无反目标/替代方案结构；test-plan 模板无 Review Focus 段。
+
+what_changes:
+  - description: "proposal 模板（.fstdd/templates/canonical/proposal.yaml + upstream 双份模板）non_goals 段扩展为三个结构化子段：non_goals（非目标）/ anti_goals（反目标：哪怕技术上能做到，做了就算失败）/ alternatives_considered（替代方案：考虑过的 2-3 种方式 + 各自取舍 + 为何弃用），均带填写示例"
+    type: modified
+  - description: "test-plan 模板（.fstdd/templates/test-plan.md + upstream 双份模板）新增「审查重点（Review Focus）」段：≤5 条规格隐含但未被任何 TC 覆盖的失败模式，每条 = 输入/条件 + 期待行为；每条须关联覆盖它的 TC-ID；段为空时须显式声明「已检查，未发现」而非留空"
+    type: modified
+
+capabilities:
+  new:
+    - name: ""
+      description: ""
+  modified:
+    - name: "proposal-template"
+      description: "proposal 模板新增非目标/反目标/替代方案结构化段，UNDERSTAND 阶段即可拦截范围蔓延"
+    - name: "test-plan-template"
+      description: "test-plan 模板新增 Review Focus 段，规格隐含失败模式获得机制化测试覆盖保障"
+
+scope:
+  mode: strict
+  paths:
+    - ".fstdd/templates/canonical/proposal.yaml"
+    - ".fstdd/templates/test-plan.md"
+    - "upstream/.fstdd/templates/"
+    # BUILD 期实测补入（2026-12-01）：模板实为**三源**，不是双份。
+    # `fstdd new` 的 scaffold 源是 canon.py 内嵌的 CANONICAL_PROPOSAL_TEMPLATE 常量，
+    # 模板文件只是「本仓副本 / 安装源」；不同步常量 ⇒ 新 change 永远拿不到新段。
+    # 依据：test_evidence_ops.py docstring「三处必须同步改」（EXP-20260915-B2）。
+    - "upstream/fstdd/cli/commands/canon.py"
+    - "upstream/tests/"
+
+  # 同批次并行 change 的改动：显式申报「不属我」（scope.exempt，2026-11-13 机制）
+  exempt:
+    - "upstream/fstdd/cli/__init__.py"
+    - "upstream/fstdd/cli/commands/archive.py"
+    - "upstream/fstdd/cli/commands/ci.py"
+    - "upstream/fstdd/cli/commands/experience.py"
+    - "upstream/fstdd/cli/commands/new.py"
+    - "upstream/fstdd/cli/finder.py"
+constraints:
+  - "模板为纯声明面：新增段只产生 WARN/提示级引导，不得让老 change 在 ci 检查中爆红（老 change 不爆红原则）"
+  - "双份模板（.fstdd/templates/ 与 upstream/.fstdd/templates/）必须同步修改，避免重蹈 build.md 21 行内容漂移覆辙（backlog 2026-10-28 既存项）"
+
+stakeholders:
+  - "FSTDD 框架维护者（D哥）"
+
+risk_areas:
+  - capability: "proposal-template"
+    risk: "模板段过多导致 AI 填写疲劳、敷衍填空（TODO 复制）"
+    mitigation: "每段控制在 1-3 条，带「宁缺毋滥，空段声明已检查」的填写指引"
+
+non_goals:
+  - "不改 canon generate 渲染逻辑（proposal.md Human View 渲染器不动，新增 YAML 段由现有渲染器透传或跳过——渲染适配若需要属后续 change）"
+  - "不做 Review Focus 段的 ci 强制检查（本 change 只做模板层；强制检查属 ci-redgreen-commit-checks change 或后续）"
+
+critical:
+  is_critical: false
+  risk_assessment:
+    safety_critical: false
+    financial: false
+    cross_system: false
+
+anchoring:
+  level: L1
+  reference_changes: []
+  anchor_implementations: []
+
+success_criteria:
+  - "新起的 change 用增强后模板起草 proposal 时，YAML 中出现非空 non_goals/anti_goals/alternatives_considered 三段（可用 dry-run 或人工模板走查验证）"
+  - "test-plan 模板含 Review Focus 段定义且带 TC-ID 关联要求与「空段须声明已检查」规则"
+  - ".fstdd/templates/ 与 upstream/.fstdd/templates/ 两份模板 diff 为零漂移"

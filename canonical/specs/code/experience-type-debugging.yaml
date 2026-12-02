@@ -1,0 +1,38 @@
+# spec.yaml — 行为规格（Canonical YAML）
+# capability: experience-type-debugging（调试方法论条目类型）
+
+meta:
+  capability: "experience-type-debugging"
+  change_id: "2026-12-01-experience-debug-methodology"
+  created: "2026-11-30T16:08:38+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "经验库存在 5 条 debugging 类型方法论条目（四阶段/铁律/3次失败规则/condition-based-waiting/root-cause+defense-in-depth），每条含本仓实战对照"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 superpowers-zh v1.9.1 systematic-debugging SKILL.md（289 行 + 3 附属技术文件）全文；design.md 决策 2"
+        given: "本 change 交付完成后的全局经验库"
+        when: "执行 fstdd experience list --category debugging"
+        then: "SHALL 输出 5 条条目，每条 frontmatter SHALL 含 experience_type: debugging 与 category: debugging"
+        and:
+          - "四阶段条目 SHALL 含：根因调查/模式分析/假设验证/实施 四阶段及各阶段通过标准"
+          - "3 次失败条目 SHALL 含「不许第 4 次」语义与架构质疑指引"
+          - "condition-based-waiting 条目 SHALL 含本仓错峰判据实战对照（先查 running，两轮均 0 方可比 next_run_at）"
+          - "每条 SHALL 含 fix_template 字段（可复用模板）"
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 fstdd-spec skill Step 2（经验加载按 capability 关键词匹配注入）"
+        given: "全局经验库含上述 5 条 debugging 条目"
+        when: "另一项目（无本地 debugging 经验）执行 fstdd experience list --category debugging 或 SPEC Step 2 加载"
+        then: "5 条条目 SHALL 可见/可匹配（全局存储跨项目复用生效——坑①修复的直接价值验证）"
+      - id: SC-003
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 d67c9b1 既有回归测试（test_elc001~003）+ proposal success_criteria#1（115 文件零丢字段验证）"
+        given: "本仓 .fstdd/experiences/ 现有 115 个经验文件"
+        when: "用 _load_experience 逐文件加载并校验字段完整性"
+        then: "SHALL 零条目丢字段（坑②修复的存量覆盖验证——d67c9b1 已修，本 change 只验存量）"
+        and:
+          - "test_elc001_dual_block_returns_true_body / test_elc002 / test_elc003 既有回归 SHALL 全绿"

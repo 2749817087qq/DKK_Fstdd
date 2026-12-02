@@ -8,7 +8,7 @@ import yaml
 
 
 def cmd_archive(args: argparse.Namespace) -> None:
-    from ..finder import find_change_dir
+    from ..finder import find_change_dir, spike_reject_message
     from ..utils import get_logger
     logger = get_logger()
 
@@ -16,6 +16,11 @@ def cmd_archive(args: argparse.Namespace) -> None:
     change_dir = find_change_dir(args.name, project_root)
 
     if change_dir is None:
+        # spike 无交付语义，archive 对它必须给出专用文案而非「找不到」
+        spike_msg = spike_reject_message(args.name, project_root)
+        if spike_msg:
+            print(spike_msg)
+            sys.exit(1)
         print(f" 找不到 change: {args.name}")
         sys.exit(1)
 

@@ -1,0 +1,10 @@
+designs: {}
+proposals:
+  2026-12-01-ci-redgreen-commit-checks: proposals/2026-12-01-ci-redgreen-commit-checks.yaml
+specs:
+  agent:
+    2026-12-01-ci-redgreen-commit-checks: specs/agent/2026-12-01-ci-redgreen-commit-checks.yaml
+  code:
+    ci-commit-format-check: specs/code/ci-commit-format-check.yaml
+    ci-red-green-check: specs/code/ci-red-green-check.yaml
+version: '2.9'

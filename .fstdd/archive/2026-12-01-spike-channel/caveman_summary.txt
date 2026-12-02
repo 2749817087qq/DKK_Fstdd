@@ -1,0 +1,10 @@
+# spike 通道：性验证出口（不走全流程、不保留产出）
+
+<!-- source_hash: d425…
+<!-- generated_: 2026-…
+<!-- canonical: canoni…yaml -->
+
+## What Changes
+
+- fstdd new 新增 --spi…fstdd/changes/_spike…fstdd.yaml 标记 spike: true，…
+-

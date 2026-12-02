@@ -419,6 +419,38 @@ class TestDeliverFreeze:
         assert "本 change 引入 1 项" in msg, f"应区分本 change 项数: {msg}"
         assert "历史遗留 2 项" in msg, f"应区分历史遗留项数: {msg}"
 
+    def test_TC_ADG_021_untracked_new_warns_not_fails(self, repo_in_deliver):
+        """TC-ADG-021：deliver 相位**未跟踪**新增源文件 ⇒ WARN（不 FAIL）。
+
+        回归 2026-12-02 的误报：未跟踪文件没有 commit 时间，无法区分
+        「BUILD 期正常产出、尚未提交」与「DELIVER 期偷偷新增」。此前把它们
+        混进 tracked 新增一起判 ⇒ 每个 change 在提交前必然 FAIL
+        （实测本批 4 个 change 的 4 个新测试文件全部被误拦）。
+        """
+        from fstdd.cli.commands.ci import check_deliver_freeze
+
+        repo, change_dir = repo_in_deliver
+        # 只落盘不 commit ⇒ 保持 untracked
+        _touch(repo, "upstream/tests/commands/test_late_untracked.py", "x\n")
+
+        status, msg = check_deliver_freeze(change_dir, repo)
+        assert status == "WARN", (
+            f"untracked 新增应 WARN 而非 FAIL，实际 {status}: {msg}")
+        assert "test_late_untracked.py" in msg, f"应点名文件: {msg}"
+        assert "未跟踪" in msg, f"应说明未跟踪导致无法判定: {msg}"
+
+    def test_TC_ADG_022_untracked_with_allow_passes(self, repo_in_deliver, monkeypatch):
+        """TC-ADG-022：untracked 新增 + 设逃生阀 ⇒ PASS 并回显理由。"""
+        from fstdd.cli.commands.ci import check_deliver_freeze
+
+        repo, change_dir = repo_in_deliver
+        _touch(repo, "upstream/fstdd/cli/commands/late_untracked.py", "x\n")
+        monkeypatch.setenv("FSTDD_ALLOW_LATE_CHANGE", "BUILD 期产出待提交")
+
+        status, msg = check_deliver_freeze(change_dir, repo)
+        assert status == "PASS", f"设了逃生阀应放行，实际 {status}: {msg}"
+        assert "BUILD 期产出待提交" in msg, f"应回显理由: {msg}"
+
 
 # ══════════════════════════════════════════════════════════════════════
 # 功能 3：断言核实（TC-ADG-011..012）

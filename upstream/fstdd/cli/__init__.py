@@ -131,6 +131,9 @@ def main() -> None:
     # new
     p_new = subparsers.add_parser("new", help="创建新的 change 目录骨架", parents=[parent])
     p_new.add_argument("name", help="change 名称（如 fix-login-bug）")
+    # 2026-12-01-spike-channel：一次性验证出口（落 changes/_spikes/，不走门）
+    p_new.add_argument("--spike", action="store_true",
+                       help="创建 spike（一次性验证，不铺模板/不建 canonical/不走门）")
     p_new.add_argument("--task-type", dest="task_type", default="code",
                        choices=["code", "documentation", "configuration", "data-migration", "dependency-upgrade"],
                        help="任务类型 (默认: code)")
@@ -197,6 +200,9 @@ def main() -> None:
     p_ci_gen.add_argument("target", choices=["workflow", "pre-commit", "pr-template"], help="生成目标")
     p_ci_check = ci_subs.add_parser("check-failures", help="确定性失败模式检查（全量聚合）", parents=[parent])
     p_ci_check.add_argument("name", nargs="?", help="change 目录名（默认使用最近的）")
+    # 2026-12-01-ci-redgreen-commit-checks：--strict 使 WARN 级检查项（(q)/(r)）升格 FAIL
+    p_ci_check.add_argument("--strict", action="store_true",
+                            help="WARN 升格为 FAIL（同 check-drift --strict 口径）")
     p_ci_scope = ci_subs.add_parser("check-scope", help="范围蔓延检查 (b)", parents=[parent])
     p_ci_scope.add_argument("name", nargs="?", help="change 目录名（默认使用最近的）")
     p_ci_cov = ci_subs.add_parser("check-coverage", help="覆盖真空检查 (j)", parents=[parent])
@@ -212,6 +218,14 @@ def main() -> None:
         "--strict", action="store_true", help="任一闸 WARN 也返回非 0（收尾自查口径）"
     )
     p_ci_drift.add_argument("--json", action="store_true", help="JSON 输出")
+    # 2026-12-01-spike-channel：spike 存活检查（**不需要**在办 change）
+    p_ci_spikes = ci_subs.add_parser(
+        "check-spikes", help="spike 存活检查（超期 WARN；无需在办 change）", parents=[parent]
+    )
+    p_ci_spikes.add_argument("--ttl-days", dest="ttl_days", type=int, default=None,
+                             help="存活阈值天数（默认取 config.d 的 spike.ttl_days，否则 3）")
+    p_ci_spikes.add_argument("--strict", action="store_true", help="超期即非 0 退出")
+    p_ci_spikes.add_argument("--json", action="store_true", help="JSON 输出")
 
     # state (V2.5 新增)
     p_state = subparsers.add_parser("state", help="查看/恢复跨 Session 状态", parents=[parent])
@@ -254,6 +268,7 @@ def main() -> None:
     p_exp_list.add_argument("--severity", help="按严重程度过滤")
     p_exp_list.add_argument("--format", choices=["table", "json", "yaml"], default="table", help="输出格式")
     p_exp_list.add_argument("--all", action="store_true", help="显示所有经验（含 retired）")
+    p_exp_list.add_argument("--experience-type", help="按经验类型过滤（如 debugging）")
     p_exp_add = exp_subs.add_parser("add", help="添加经验条目", parents=[parent])
     p_exp_add.add_argument("--category", required=True, help="失败模式类别")
     p_exp_add.add_argument("--pattern", required=True, help="错误模式描述")
@@ -266,6 +281,12 @@ def main() -> None:
     p_exp_add.add_argument("--source-change", help="来源 change")
     p_exp_add.add_argument("--body", help="Markdown body 内容")
     p_exp_add.add_argument("--project-type", help="项目类型（python/go/static_site/docs/config 等）")
+    # 2026-12-01-experience-debug-methodology：默认写全局库（跨项目可见）
+    p_exp_add.add_argument("--project-local", action="store_true",
+                           help="写入项目库而非全局库（默认写全局库）")
+    p_exp_add.add_argument("--experience-type", help="经验类型（如 debugging = 调试方法论）")
+    exp_subs.add_parser("migrate-global", help="把项目经验库条目复制到全局库（幂等）",
+                        parents=[parent])
     p_exp_stats = exp_subs.add_parser("stats", help="经验库统计", parents=[parent])
     p_exp_stats.add_argument("--format", choices=["table", "json"], default="table", help="输出格式")
     p_exp_export = exp_subs.add_parser("export", help="导出经验", parents=[parent])

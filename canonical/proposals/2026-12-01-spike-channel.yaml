@@ -1,0 +1,103 @@
+# 2026-12-01-spike-channel.yaml — Canonical Proposal (YAML-first, V2.9)
+# AI 起草、AI 修改、AI 消费。Human View 由 `stdd canon generate` 生成。
+# 来源: superpowers-zh v1.9.1 深度对照分析（backlog 2026-12-01 条目 5）
+# ⚠️ 需 D哥 单独裁定的流程改造项（本 proposal 为草案，Gate 1 前须 D哥 明确表态）
+
+meta:
+  change_id: "2026-12-01-spike-channel"
+  title: "spike 通道：合法的一次性验证出口（不走全流程、不保留产出）"
+  created: "2026-11-30T16:08:38+00:00"
+  status: draft
+  version: "2.9"
+
+why:
+  problem: |
+    FSTDD 流程刚性：任何验证性构建都必须走 UNDERSTAND→SPEC→BUILD→DELIVER
+    四阶段三确认门，没有「快速一次性验证、不留产出、不污染流程」的合法出口。
+    实际后果：① 验证一个想法的成本被流程成本主导（一个 spike 的价值判断要
+    走完 Gate 1/2/3）；② 流程外验证（临时脚本、跳步）成了违规行为但需求真实
+    存在——本仓实测多次临时脚本（tmp-refresh-audit2.py 等）正是 spike 需求
+    无合法通道的黑市出口（backlog 2026-10-31「修复层级」项同根源）。
+    superpowers 的 spike 规则：不写/最少测试、跳过计划实现审查流程、始终标注
+    一次性、**保留其产出 = 新需求，须重新走关卡**——四条规则把「快」和「不算
+    交付」同时锁死，正是 FSTDD 缺的形态。
+  evidence:
+    observed_at: "2026-11-30T16:02:00+00:00"
+    observed_base_git_sha: "6c1a57543312b2bfb0da21df67c9cf2ac0348759"
+    details: |
+      superpowers-zh v1.9.1（源码留档 E:/FSTDD/_tmp2/spz-pkg/package/skills/
+      brainstorming/SKILL.md「用 spike 摸一摸」节，第 89 行）：
+      「智能体做事是瀑布式的，只不过非常非常快。一个快速的一次性构建，往往是
+      弄清他们想要什么、或者某样东西行不行得通的最便宜的办法。spike 不写测试
+      或只写最少的测试，不追求万无一失，并且跳过计划、实现和审查流程。
+      把 spike 让你学到的东西带回对话里。」「spike 跑通了接着在上面做下去 =
+      保留它是一个新的需求，重新走关卡。」
+      本仓佐证：backlog 2026-10-31「FSTDD 缺修复层级声明机制」项记录了 3 例
+      临时脚本黑市出口；canon generate 对归档 change 仍会写 proposal.md
+      （读入口写文件上限）说明流程边界本身对「非 change 操作」无豁免通道。
+
+what_changes:
+  - description: "fstdd new 新增 --spike 标志：生成的 change 直接落 .fstdd/changes/_spikes/<date>-<name>/（与正式 change 隔离），.fstdd.yaml 标记 spike: true，跳过 phase/gate 流转（gate/phase 子命令对 spike change 拒绝服务并提示「spike 不走门」）"
+    type: new
+  - description: "spike 收束规则机制化：① spike 目录产物不入 canon（canonical 生成器对 _spikes/ 路径拒绝）② archive/rollback 对 spike 拒绝（无交付语义）③ 新增清理提示：ci check-drift 对存活 >N 天的 spike 输出 WARN「须处置：丢弃或转正式 change 重走关卡」④ 保留 spike 产物 = 起新正式 change（spike 目录不迁移、不合并）"
+    type: new
+
+capabilities:
+  new:
+    - name: "spike-channel"
+      description: "合法的一次性验证出口：快进快出、产物隔离、不污染正式流程"
+  modified:
+    - name: ""
+      description: ""
+
+scope:
+  mode: strict
+  paths:
+    - "upstream/fstdd/"
+    - "upstream/tests/"
+
+  # 同批次并行 change 的改动：显式申报「不属我」（scope.exempt，2026-11-13 机制）
+  exempt:
+    - ".fstdd/templates/canonical/proposal.yaml"
+    - ".fstdd/templates/test-plan.md"
+    - "upstream/.fstdd/templates/canonical/proposal.yaml"
+    - "upstream/.fstdd/templates/test-plan.md"
+constraints:
+  - "spike 不得成为绕过门禁的后门：spike change 永远无法 phase advance 到 deliver、无法打 tag、产物永不入 canonical——这三条硬边界是本 change 的安全底线"
+  - "老 change 不爆红原则：对非 spike change 行为零变更"
+  - "流程改造属高成本项：实现前须 D哥 对「spike 是否值得进 CLI」明确表态，未表态不进入 BUILD"
+
+stakeholders:
+  - "FSTDD 框架维护者（D哥）"
+
+risk_areas:
+  - capability: "spike-channel"
+    risk: "spike 被滥用为跳过 TDD/门禁的常态通道，交付质量劣化"
+    mitigation: "四条锁死规则（不写测试/标注一次性/不保留产出/保留=重走关卡）+ >N 天存活 WARN + spike 目录不入 canon；N 取值（建议 3 天）须 D哥 裁"
+  - capability: "spike-channel"
+    risk: "与 safe-delete 的纠缠：spike 清理须删文件，SAFE_DELETE_BULK_GUARD 会拦"
+    mitigation: "spike 清理走 mv 移出仓库（既存惯例）或给 _spikes/ 加白名单"
+
+non_goals:
+  - "不给 spike 加测试覆盖要求（spike 的定义就是不写/最少测试——加覆盖要求等于取消 spike）"
+  - "不做 spike 产出到正式 change 的自动迁移（保留 = 重新走关卡是规则本身，自动化迁移会架空规则）"
+  - "不改 gate approve --evidence 协议（spike 根本不进 gate，无需改）"
+
+critical:
+  is_critical: false
+  risk_assessment:
+    safety_critical: false
+    financial: false
+    cross_system: false
+
+anchoring:
+  level: L1
+  reference_changes: []
+  anchor_implementations: []
+
+success_criteria:
+  - "fstdd new --spike 创建的目录落 _spikes/ 且 .fstdd.yaml 含 spike: true"
+  - "gate/phase/archive 子命令对 spike change 拒绝并给出明确提示"
+  - "canon generate 对 _spikes/ 路径拒绝"
+  - "ci check-drift 对 >N 天存活 spike 输出 WARN"
+  - "全量门禁零新增 FAIL（非 spike 行为零变更）"

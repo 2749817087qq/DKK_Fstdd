@@ -1,0 +1,42 @@
+# agent_spec.yaml — Agent 验证规格（Canonical YAML）
+
+meta:
+  task_id: "spike-channel-verification"
+  change_id: "2026-12-01-spike-channel"
+  created: "2026-11-30T16:08:43+00:00"
+  task_type: code
+  system: "FSTDD CLI（upstream/fstdd）：new 命令、finder 解析单点、gate/phase/archive/canon/ci 入口"
+
+preconditions:
+  - "工作区 .fstdd/changes/ 下无 _spikes/ 目录（干净起点）"
+  - "全量门禁基线已知（改前记录 FAIL 数与用例总数，用于对照）"
+
+steps:
+  - action: "fstdd new demo --spike"
+    verify: "ls .fstdd/changes/_spikes/2026-12-01-demo/ 存在；.fstdd.yaml 含 spike: true / status: spike / created_at / ttl_days；无 canonical/、无 design.md、无 test-plan.md；SPIKE.md 与 _spikes/.gitignore 存在"
+  - action: "git status --porcelain 后查看 .fstdd/changes/_spikes/ 是否被忽略"
+    verify: "_spikes/ 下 spike 文件不出现在 git status（.gitignore 生效）"
+  - action: "fstdd new demo --spike（重复执行）"
+    verify: "非零退出 + 「已存在」提示；原 spike 目录内容未被覆盖（比对 .fstdd.yaml mtime）"
+  - action: "fstdd new demo2 --spike --isolate worktree"
+    verify: "非零退出并说明互斥；git worktree list 无新增；无 .fstdd/changes/_spikes/*demo2*"
+  - action: "fstdd status --brief 与 python -c find_change_dir('2026-12-01-demo')"
+    verify: "status 输出不含该 spike；find_change_dir 返回 None；find_spike_dir('demo') 返回该目录"
+  - action: "fstdd phase advance 2026-12-01-demo spec"
+    verify: "非零退出；stdout 含「是 spike」+ 实际路径 + 「保留产物请起正式 change 重走关卡」；spike 目录文件零变更（git status 无新增）"
+  - action: "fstdd gate approve 2026-12-01-demo --gate 1 --evidence '[F] test'"
+    verify: "同上拒绝文案；退出码非 0"
+  - action: "fstdd archive 2026-12-01-demo"
+    verify: "拒绝文案（非「找不到 change」）；.fstdd/archive/ 下无该目录"
+  - action: "fstdd canon generate 2026-12-01-demo"
+    verify: "拒绝文案；spike 目录内无 proposal.md 新增"
+  - action: "fstdd ci check-spikes（无超期 spike）"
+    verify: "PASS「无存活 spike」，退出码 0"
+  - action: "将某 spike 的 created_at 改为 5 天前，执行 fstdd ci check-spikes"
+    verify: "WARN 且列出「存活 5 天」；退出码 0；加 --strict 后退出码非 0"
+  - action: "fstdd ci check-spikes --ttl-days 10（同一 5 天前 spike）"
+    verify: "PASS（命令行覆盖默认值生效）"
+  - action: "fstdd ci check-drift <某个在办 change>"
+    verify: "报告含「闸4 spike 存活」条目与同一 WARN 明细"
+  - action: "对既有正式 change 跑 phase advance / gate approve / canon verify / ci check-failures"
+    verify: "输出与退出码与改动前一致（零变更回归）"

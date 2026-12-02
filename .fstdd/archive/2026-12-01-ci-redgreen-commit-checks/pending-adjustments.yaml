@@ -1,0 +1,45 @@
+# pending-adjustments.yaml — BUILD 期设计偏离记录
+adjustments:
+  - id: ADJ-001
+    severity: major
+    discovered_at: "2026-11-30T19:52:00+00:00"
+    original_design: "REQ-001 / design：新增 (q) 红-绿验证检查，判据 = test-plan 的「红-绿验证证据」段是否逐个点名改动的测试文件"
+    actual: "本批 4 个 change 的 test-plan 全都没有该段 ⇒ `ci check-failures` 对 4 份全部 SKIP（「老模板，跳过不告警」）。原因：test-plan 模板（`.fstdd/templates/test-plan.md` + upstream 副本）从未提供该段，`fstdd new` 产出的骨架里没有它 ⇒ 任何按模板新建的 change 都不会有该段 ⇒ (q) 对所有 change 恒 SKIP，等于**死检查**"
+    reason: "检查项的价值全在「能真跑」。只留 SKIP 分支的检查项与不存在等价，且会给出「已检查」的错觉（正是本仓最忌讳的「检查项形同虚设」）。修法：把「红-绿验证证据」段补进两份 test-plan 模板（与 Review Focus 段同源同层），并在本 change 的 test-plan 里实填一次做端到端验证"
+    evidence:
+      - "observed_at=2026-11-30T19:45:00+00:00 source=ci check-failures 4 份输出：全部 '(q) test-plan 无「红-绿验证证据」段（老模板），跳过不告警'"
+      - "observed_at=2026-11-30T19:52:00+00:00 source=grep -n '^## ' .fstdd/templates/test-plan.md（改前 7 章，无该段）"
+      - "observed_at=2026-11-30T20:05:00+00:00 source=ci check-failures 2026-12-01-ci-redgreen-commit-checks ⇒ '(q) 红-绿证据 7 声明 / 7 个测试文件，全覆盖'（补段后真跑通过）"
+    impact: |
+      新增改动面：`.fstdd/templates/test-plan.md`、`upstream/.fstdd/templates/test-plan.md`（各 +1 段，章节号七/八后移为八/九）、
+      本 change 的 test-plan.md（+1 段，实填 7 行红-绿证据）。
+      scope 申报同步调整：两条模板路径由 `scope.exempt` 移入 `scope.paths`（此前误申报为「不属我」）。
+      行为影响：新 change 骨架自带该段；(q) 从恒 SKIP 变为可判 PASS/WARN；老 change 仍 SKIP（不爆红）。
+    decided_by: "BUILD 期按「检查项必须可执行」原则处理；判据与文案均已在本 change 的 test-plan 实填验证"
+    needs_user_ack: false
+    acked_at: "2026-12-02T04:47:00+00:00"
+    acked_by: "D哥"
+    acked_evidence: "D哥 于 Gate 3 验收时明确认可（AskUserQuestion「两个 major 级设计偏离是否认可」→「都认可」）。同批 Gate 3 已 approve（--confirmed-by dialog）。"
+
+  - id: ADJ-002
+    severity: major
+    discovered_at: "2026-12-02T05:10:00+00:00"
+    original_design: "REQ-001/REQ-002 只要求新增 (q)(r) 两项检查；(n) check_deliver_freeze 属 v3.6.0 既有能力，本 change 不改"
+    actual: "进 DELIVER 后 (n) 对 4 个 change **全部 FAIL**：`(n) DELIVER 冻结：BUILD 完成时 commit 6c1a5754 之后新增了 4 个源/测试文件`。根因是 (n) 把 `git status` 的 `?? `（未跟踪）无条件并入 `added` 一起判 FAIL —— 而未跟踪文件没有 commit 时间，无法区分「BUILD 期正常产出、尚未提交」与「DELIVER 期偷偷新增」。BUILD 期新建的测试文件在提交前必然是未跟踪态 ⇒ 每个 change 都会在 deliver 相位被误拦"
+    reason: "不修则 4 个 change 无一能通过 deliver 期 drift 检查（实测全部 FAIL）；而用 `FSTDD_ALLOW_LATE_CHANGE` 每次放行等于把检查项变成摆设 —— 正是本 change 要消灭的「检查项形同虚设」"
+    evidence:
+      - "observed_at=2026-12-02T05:05:00+00:00 source=ci check-drift 4 份输出：全部 '[FAIL] (n) DELIVER 冻结：... 新增了 4 个源/测试文件'"
+      - "observed_at=2026-12-02T05:08:00+00:00 source=ci.py:755-773（改前）`if p and p not in added: added.append(p)` —— untracked 与 tracked 混入同一列表"
+      - "observed_at=2026-12-02T05:20:00+00:00 source=pytest tests/test_anti_drift_gates.py ⇒ 33 passed（含新增 TC-ADG-021/022）；4 份 check-drift 的 (n) 全部由 FAIL 转 WARN"
+    impact: |
+      改动面：`upstream/fstdd/cli/commands/ci.py` 的 `check_deliver_freeze`（untracked 单列 + 判级分离）、
+      `upstream/tests/test_anti_drift_gates.py`（+TC-ADG-021/022 两例回归）。
+      行为影响：**tracked 新增仍 FAIL（硬拦不变）**；untracked 新增改判 WARN 并提示「提交后复查」；
+      设了 `FSTDD_ALLOW_LATE_CHANGE` 时 untracked 也走 PASS 并回显理由。
+      这是「判据可执行」的必要修正，不是放宽标准 —— 原先的 FAIL 是误报，误报比不检查更坏（会训练人无脑设逃生阀）。
+    decided_by: "BUILD/DELIVER 交界按「检查项必须可执行且不误报」原则处理；改动在 scope.paths 的 ci.py 内"
+    needs_user_ack: false
+    acked_at: "2026-12-02T04:56:13+00:00"
+    acked_by: "D哥"
+    acked_evidence: "D哥 于 DELIVER 期明确认可（AskUserQuestion「Gate 3 后对 (n) 的修复如何处理」→「认可修复，继续」）。"
+

@@ -265,10 +265,98 @@ def _propagate_guard_hooks(project_root: Path, worktree_path: Path) -> bool:
     return copied
 
 
+# ---------------------------------------------------------------------------
+# spike 通道（2026-12-01-spike-channel）
+# ---------------------------------------------------------------------------
+# spike = 一次性验证，不是交付物：不铺模板、不建 canonical、不写 phases。
+# 落点 `changes/_spikes/` 使 `find_change_dir`（只扫 changes/ 一层）天然看不见它。
+_SPIKE_GITIGNORE = "*\n!.gitignore\n"
+
+_SPIKE_NOTE = """# SPIKE: {name}
+
+> 一次性验证，**不是交付物**。结论带回对话即可；产物被 `_spikes/.gitignore` 忽略，
+> 不会进入版本史 —— 想保留代码请起正式 change 重走关卡。
+
+## 问题
+<!-- 要验证什么？一句话。 -->
+
+## 试了什么
+<!-- 最小验证步骤 / 关键观察 -->
+
+## 结论与处置
+<!-- 可行 / 不可行 + 证据。处置：丢弃 或 起正式 change（保留产出 = 新需求） -->
+"""
+
+
+def _spike_ttl_days(project_root: Path) -> int:
+    """spike 存活阈值（天）：`config.d` 的 `spike.ttl_days` > 默认 3。"""
+    cfg = project_root / ".fstdd" / "config.d" / "project.yaml"
+    if cfg.exists():
+        try:
+            data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+            raw = (data.get("spike", {}) or {}).get("ttl_days")
+            if isinstance(raw, int) and raw > 0:
+                return raw
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+            pass
+    return 3
+
+
+def _create_spike_change(project_root: Path, dir_name: str, dry_run: bool,
+                         isolate_mode: str) -> None:
+    """创建 spike 目录（不铺模板、不建 canonical）。"""
+    from datetime import datetime, timezone
+
+    if isolate_mode != "none":
+        print("  ❌ --spike 与 --isolate 互斥：spike 是一次性验证，落点必须唯一")
+        print("     worktree 里的 spike 会逃过 `ci check-spikes` 的存活检查（只扫主仓）")
+        sys.exit(1)
+
+    base = project_root / ".fstdd" / "changes" / "_spikes"
+    spike_dir = base / dir_name
+    if spike_dir.exists():
+        print(f" spike 目录已存在: .fstdd/changes/_spikes/{dir_name}")
+        sys.exit(1)
+
+    if dry_run:
+        print(" [DRY-RUN] 将执行以下操作:")
+        print(f"   创建 spike 目录: .fstdd/changes/_spikes/{dir_name}")
+        print("   写 .fstdd.yaml（status=spike, spike=true, created_at, ttl_days）")
+        print("   写 SPIKE.md（问题 / 试了什么 / 结论与处置）")
+        print("   确保 _spikes/.gitignore 忽略产物（* + !.gitignore）")
+        print("   **不**建 canonical/、**不**铺 design.md / test-plan.md")
+        print(" [DRY-RUN] 文件系统未发生变化")
+        return
+
+    spike_dir.mkdir(parents=True, exist_ok=True)
+    state = {
+        "version": "3.0",
+        "change_id": dir_name,
+        "status": "spike",
+        "spike": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "ttl_days": _spike_ttl_days(project_root),
+    }
+    with open(spike_dir / ".fstdd.yaml", "w", encoding="utf-8") as f:
+        yaml.dump(state, f, allow_unicode=True, default_flow_style=False)
+    (spike_dir / "SPIKE.md").write_text(_SPIKE_NOTE.format(name=dir_name), encoding="utf-8")
+
+    gitignore = base / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text(_SPIKE_GITIGNORE, encoding="utf-8")
+
+    print(f" Spike 已创建: .fstdd/changes/_spikes/{dir_name}")
+    print("   一次性验证：不铺模板、不建 canonical、不写 phases")
+    print(f"   存活阈值: {state['ttl_days']} 天（超期 `fstdd ci check-spikes` 会 WARN）")
+    print()
+    print("  下一步:")
+    print(f"   1. 在 .fstdd/changes/_spikes/{dir_name}/SPIKE.md 记下问题与结论")
+    print("   2. 验证完处置：丢弃目录，或起正式 change 重走关卡（保留产出 = 新需求）")
+
+
 def cmd_new(args: argparse.Namespace) -> None:
     from ..utils import get_logger
     logger = get_logger()
-
     project_root = Path.cwd()
     change_name = args.name
     isolate_mode = _resolve_isolate_mode(args, project_root)
@@ -287,6 +375,12 @@ def cmd_new(args: argparse.Namespace) -> None:
         dir_name = change_name
     else:
         dir_name = f"{today}-{change_name}"
+    # spike 通道：早于任何 change 骨架创建，且不走隔离/模板/canonical 路径
+    if getattr(args, "spike", False):
+        _create_spike_change(project_root, dir_name,
+                             bool(getattr(args, "dry_run", False)), isolate_mode)
+        return
+
     # 主仓口径的落点 —— 仅用于「防重复建 change」。真正的落点在隔离环境确定后由
     # target_root 决定（worktree 模式下落在 worktree 内，见下方隔离创建段）。
     main_change_dir = project_root / ".fstdd" / "changes" / dir_name

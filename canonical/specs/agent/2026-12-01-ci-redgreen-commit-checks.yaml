@@ -1,0 +1,60 @@
+# agent_spec.yaml — Agent 验证规格（Canonical YAML）
+
+meta:
+  task_id: "ci-redgreen-commit-checks-verify"
+  change_id: "2026-12-01-ci-redgreen-commit-checks"
+  created: "2026-11-30T16:08:40+00:00"
+  task_type: code
+  system: "fstdd ci check-failures 检查项 (q) check_regression_red_green + (r) check_commit_format"
+
+preconditions:
+  - "ci.py 两个新检查函数已实现并注册（@_register_check）"
+  - "测试文件已新增（含构造 fixtures：红绿证据齐全场景 / 缺证据场景 / 老模板无段场景 / 不合规 commit 场景）"
+
+steps:
+  - id: CP-1
+    description: "SKIP 路径：非 build/deliver 相位"
+    action: "pytest upstream/tests/ -k 'red_green and skip' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-2
+    description: "PASS 路径：证据齐全（含回退验证声明）+ commit subject 全合规"
+    action: "pytest upstream/tests/ -k 'red_green and pass' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-3
+    description: "WARN 路径：测试文件缺红绿证据声明；不合规 commit subject 被逐条列出"
+    action: "pytest upstream/tests/ -k 'red_green and warn' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-4
+    description: "老 change 兼容：test-plan 无红绿证据段的 change 不 WARN（SKIP）"
+    action: "pytest upstream/tests/ -k 'red_green and legacy' -v"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-5
+    description: "检查项注册完整：(q)/(r) 出现在 check-failures 输出与 check-drift --json 中"
+    action: "fstdd ci check-failures <active-change> 2>&1 | grep -c '(q)\\|(r)'"
+    assertions:
+      - type: stdout_contains
+        expected: "≥2"
+
+  - id: CP-6
+    description: "全量门禁回归：957 用例基线零新增 FAIL"
+    action: "PYTHONUTF8=1 PYTHONIOENCODING=utf-8 pytest upstream/tests/ -q（控制台 UTF-8）"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git checkout -- upstream/fstdd/cli/commands/ci.py upstream/tests/"
+    - "新测试文件用 mv 移出仓库（safe-delete 拦 rm）"

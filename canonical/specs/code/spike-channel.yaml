@@ -1,0 +1,95 @@
+# spec.yaml — 行为规格（Canonical YAML）
+# capability: spike-channel（一次性验证通道）
+# 设计依据: design.md 决策 1–6
+
+meta:
+  capability: "spike-channel"
+  change_id: "2026-12-01-spike-channel"
+  created: "2026-11-30T16:08:43+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: "`fstdd new --spike <name>`：创建隔离的一次性验证目录，不铺模板、不建 canonical、不写 phases"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 superpowers-zh v1.9.1 brainstorming/SKILL.md:89「spike 不写测试或只写最少的测试，不追求万无一失，并且跳过计划、实现和审查流程」；finder.py:49-66 只扫 changes/ 一层"
+        given: "工作区无同名 spike 目录"
+        when: "执行 fstdd new demo --spike"
+        then: "SHALL 创建 .fstdd/changes/_spikes/<YYYY-MM-DD>-demo/，其中 .fstdd.yaml SHALL 含 status=spike、spike=true、created_at（ISO8601 带时区）、ttl_days=3"
+        and:
+          - "SHALL NOT 创建 canonical/ 目录、SHALL NOT 复制 design.md / test-plan.md"
+          - "SHALL 创建 SPIKE.md（问题 / 试了什么 / 结论与处置 三段骨架）"
+          - "SHALL 创建 _spikes/.gitignore（内容 `*` + `!.gitignore`），使 spike 产物不进入 git 版本史"
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 new.py:268-340 既有幂等命名与存在性检查逻辑"
+        given: "`.fstdd/changes/_spikes/<YYYY-MM-DD>-demo/` 已存在"
+        when: "再次执行 fstdd new demo --spike"
+        then: "SHALL 报「spike 目录已存在」并非零退出，SHALL NOT 覆盖既有 spike"
+
+  - id: REQ-002
+    description: "spike 目录对既有 change 解析器不可见：`find_change_dir` / `status` 不得把 spike 当成交付 change"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 finder.py:49-66 解析只 iterdir changes/ 一层且要求 .fstdd.yaml；_spikes 自身无该文件"
+        given: "`.fstdd/changes/_spikes/2026-12-01-demo/.fstdd.yaml` 存在"
+        when: "执行 fstdd status（不带 change 名）或 find_change_dir('2026-12-01-demo')"
+        then: "SHALL NOT 把该 spike 解析为当前 change；`find_change_dir` 对 spike 名 SHALL 返回 None"
+        and:
+          - "`find_spike_dir('demo')` / `find_spike_dir('2026-12-01-demo')` SHALL 返回该 spike 目录（专用入口）"
+
+  - id: REQ-003
+    description: "spike 不走门：phase / gate / baseline / state / work / archive / canon 对 spike 一律拒绝并给出可操作文案"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 finder.py:74 require_active_change_dir docstring「这是唯一的『什么算可写』定义点」；proposal constraints 第 1 条三条硬边界"
+        given: "spike 目录 `.fstdd/changes/_spikes/2026-12-01-demo/` 存在"
+        when: "执行 fstdd phase advance 2026-12-01-demo spec"
+        then: "SHALL 非零退出，SHALL 打印文案含三要素：①「是 spike」②spike 实际路径 ③出口指引「保留产物请起正式 change 重走关卡」；SHALL NOT 修改该 spike 的任何文件"
+        and:
+          - "`gate approve` / `baseline set` / `state` / `work` 对 spike SHALL 走同一拒绝分支（经 require_active_change_dir 单点）"
+          - "`archive` / `canon generate` / `canon verify` 对 spike SHALL 打印同一文案（经 find_spike_dir 追加提示），SHALL NOT 仅报「找不到 change」"
+
+  - id: REQ-004
+    description: "`--spike` 与 `--isolate` 互斥"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 design.md 决策 4（worktree 落点使 TTL 扫描失效）；new.py:_resolve_isolate_mode 既有隔离解析"
+        given: "用户同时指定 --spike 与 --isolate worktree（或 branch）"
+        when: "执行 fstdd new demo --spike --isolate worktree"
+        then: "SHALL 非零退出并说明互斥原因；SHALL NOT 创建 worktree、分支或任何 spike 目录"
+
+  - id: REQ-005
+    description: "TTL 存活检查：`ci check-spikes` 独立可查，`ci check-drift` 聚合展示"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 ci.py:1096-1111 cmd_check_drift 解析不到 change 即 exit 1 ⇒ 无 change 时存活检查失效；ci.py check_backlog_open 的 WARN 级先例"
+        given: "`.fstdd/changes/_spikes/2026-11-28-old/` 存在且 created_at 距今 3 天以上，工作区无任何在办 change"
+        when: "执行 fstdd ci check-spikes"
+        then: "SHALL 输出 WARN 并逐条列出 `名字（存活 X 天）`，退出码 SHALL 为 0（默认仅回显不拦截）"
+        and:
+          - "`--strict` 时 SHALL 非零退出（WARN ⇒ FAIL 语义）"
+          - "`--ttl-days N` 优先于 config.d/project.yaml 的 spike.ttl_days，后者优先于默认 3"
+          - "无 spike 目录 SHALL 返回 PASS「无存活 spike」"
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 design.md 决策 5（补强 proposal 判据）；ci.py:1107-1110"
+        given: "存在超期 spike，且工作区存在可解析的在办 change"
+        when: "执行 fstdd ci check-drift <change>"
+        then: "报告 SHALL 追加「闸4 spike 存活」条目并含同一 WARN 明细；该条目 SHALL 与 `ci check-spikes` 同源（同一函数，不重复实现）"
+
+  - id: REQ-006
+    description: "非 spike 路径行为零变更"
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-11-30T16:02:00+00:00 source=6c1a575 proposal constraints 第 2 条「老 change 不爆红原则：对非 spike change 行为零变更」"
+        given: "既有正式 change（无 spike 字段）"
+        when: "执行 phase advance / gate approve / archive / canon generate / ci check-failures"
+        then: "输出与退出码 SHALL 与本 change 前逐字一致；新增的 spike 分支 SHALL NOT 被触发"

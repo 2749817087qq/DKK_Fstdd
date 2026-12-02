@@ -1,0 +1,10 @@
+designs: {}
+proposals:
+  2026-12-01-experience-debug-methodology: proposals/2026-12-01-experience-debug-methodology.yaml
+specs:
+  agent:
+    2026-12-01-experience-debug-methodology: specs/agent/2026-12-01-experience-debug-methodology.yaml
+  code:
+    experience-global-storage: specs/code/experience-global-storage.yaml
+    experience-type-debugging: specs/code/experience-type-debugging.yaml
+version: '2.9'
