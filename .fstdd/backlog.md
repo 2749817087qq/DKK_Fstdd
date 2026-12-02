@@ -65,6 +65,8 @@
 - [ ] [2026-12-02-check-tooling-accuracy] `(q)` 清洗后 dropped pattern 与 (b) 的留痕口径不一致：`(q)` 静默丢弃、`(b)` 消息回显 —— 两检查应统一留痕形态（建议都在消息里列 dropped 清单）
 - [ ] [2026-12-02-check-tooling-accuracy] `(q)` exempt 覆盖全部 scope 时降级**全量**（比 exempt 部分扣除更宽）—— 方向安全（少过滤 = 对旧 change 宽容），但语义上「exempt 全扣」更应等于「无测试文件」空集而非全量，需与 (b) 一起定统一口径
 
+- [ ] [2026-12-02-check-tooling-accuracy] **发布后复证口径冲突**（发布 v3.6.2 后实测）：`ci check-drift <change>` 的 (b) 把升版 commit `87ee976` 改的 `pyproject.toml` 判「范围蔓延」（检查器按 baseline 至今全部 diff 计，不区分 BUILD 改动 vs 发布动作面）；(n) 仍需 `FSTDD_ALLOW_LATE_CHANGE`。发布前用 allow env 复证 EXIT 0，升版后新产生的版本声明面改动属发布动作面——建议检查器提供 `--phase=deliver-published` 口径或让升版五处声明面自动豁免（release-ops §5 已提到「升版 5 处要预补 scope.paths」，但起草时不知要升版时无从预补）。D哥 裁定 2026-12-02：记录为已知口径冲突，不追改已发布内容
+
 ## 已处理
 
 - [x] [2026-10-31] 服务器 `/home/ubuntu/fstdd-inbox/` 的 3 个不完整批次 —— 已由 D哥 确认删除（2026-10-31 20:46，精确路径逐个 `rm -rf`，删后验证 3 个 GONE、完整批次 `203459` 的 112 files 完好）
