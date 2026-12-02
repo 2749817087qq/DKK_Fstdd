@@ -2,10 +2,23 @@
 # 发行版口径：fstdd_version（须 = .fstdd/config.d/project.yaml 的 stdd_version）
 # vendored 上游内核口径：upstream_version（= upstream/ 内核，见 upstream/CHANGELOG.md 与 upstream/pyproject.toml）
 installation_id: STDD-EFC09CF4
-fstdd_version: "3.6.1"
+fstdd_version: "3.6.2"
 upstream_version: "3.1.0"
-released_at: "2026-10-27T21:00:00+08:00"
+released_at: "2026-12-02T19:20:00+08:00"
 changelog: |
+  v3.6.2 — 检查工具精度修正版
+
+  交付（1 change: 2026-12-02-check-tooling-accuracy）：
+  - (g) AND 计数按 scenario 分块：每个 scenario 块内 AND ≤5，无 scenario 标题降级整份，输出点名块 ID
+  - (q) 红绿证据检查 scope 收窄：复用 guard 三函数只算声明面内测试文件（扣 exempt），未声明兼容老行为
+  - 全局经验库 FSTDD_GLOBAL_EXPERIENCES_DIR：env > config > 默认，conftest 一处隔离杜绝写 HOME
+  - proposal 四方对齐 15 段：canon 常量 / md 模板 / 渲染器 / 解析器同段集，闭环以真实 scaffold 为准
+  - 审计器 _SWALLOW 覆盖行尾注释（except Exception:  # noqa），活表 36 条与实扫零漂移
+
+  质量：upstream 1213 passed / 5 skipped（全量无真失败）；根 tests 386 passed；门禁 11/0/0
+  + 三闸终态 EXIT 0；canon verify 2/2；TC 38/38；6 维独立审计 2 通过 + 4 有条件通过 / 0 不通过。
+  两次 scope.exempt 补申报（DELIVER 标准面 canonical/ + .fstdd/knowledge/）+ (n) 时间线悖论按框架逃生阀显式放行。
+
   v3.5.0 — 安装身份与门禁可信度收口版
 
   交付（2 change + 1 发布收口）：

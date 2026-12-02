@@ -8,6 +8,33 @@
 
 ---
 
+## [3.6.2] — 2026-12-02
+
+> **一句话**：五项检查工具精度修正 —— 让「门禁说检查过了」与「真的检查到位」重新对齐。
+> `(g)` 正常 spec 不再因多 scenario 必然 WARN、`(q)` 不再被他人测试文件污染、审计器不再放过行尾注释绕过。
+
+### 修复 — 五项检查工具失真（本版本的核心价值）
+
+**why**：反漂移三道闸上线后，门禁的判据精度成了最后一块短板。本版修掉 5 处「工具说自己检查了、实际判据错位」的失真：
+
+1. **`(g)` AND 数量按 scenario 分块**：此前 `re.findall` 按整份 spec 累计，9 个 AND 分散在 9 条独立 THEN 的正常 spec 被报「9 个超限」必然 WARN。现每个 scenario 块内独立计数（≤5），无 scenario 标题降级整份并回显原因，输出点名块 ID。
+2. **`(q)` 红绿证据 scope 收窄**：此前按 baseline 以来全部改动测试文件计，多 change 共享 baseline 时互相看到对方文件。现复用 guard 的 scope 三函数（`_load_change_scope` / `_load_change_exempt` / `_is_in_change_scope`），只算本 change 声明面内（扣 exempt）；未声明 scope 时兼容老行为。
+3. **全局经验库 env 覆盖**：新增 `FSTDD_GLOBAL_EXPERIENCES_DIR`，优先级 env > config > 默认；测试通过 `conftest.py` 一处隔离，杜绝 `experience list/stats` 重建索引时写开发机 HOME。
+4. **proposal 四方对齐 15 段**：canon.py 常量 / md 模板 / 渲染器 / 解析器四方段集统一为 15 段（此前分别 8 键 / 12 段 / 5 段 / 9 段）。判据以「真实 scaffold 产物 + 渲染→解析闭环」为准，而非比对模板文件（模板是三源不是两源，真正 scaffold 源是 canon.py 内嵌常量）。
+5. **审计器行尾注释覆盖**：`_SWALLOW` 正则加 `(?:#.*)?$`，`except Exception:  # noqa: BLE001` 形态不再逃过审计；活审计表 36 条与实扫零漂移。
+
+### 连带处置
+
+- `(n)` DELIVER 冻结时间线悖论：build.confirmed_at 在 Gate 3 时刻写入，反查边界落上一批 commit，本 change 自己的 BUILD 产出被误判「收尾新增」。按框架逃生阀 `FSTDD_ALLOW_LATE_CHANGE` 显式放行（理由留痕），不伪造时间戳。
+- `scope.exempt` 补申报两处 DELIVER 标准产物面（`canonical/`、`.fstdd/knowledge/`），避免 canon merge / KG merge 的正常产出被 `(b)` 判范围蔓延。
+
+### 质量
+
+- upstream 全量 **1213 passed / 5 skipped / 0 真失败**；仓库根 tests **386 passed / 6 skipped**；`ci check-failures` 11 通过 / 0 警告 / 0 错误；三闸终态 **EXIT 0**（闸1 PASS / 闸2 PASS / 闸3 放行 + backlog WARN）。
+- `canon verify` 2/2；TC 覆盖 38/38；新增/扩展 5 个测试文件、49 例相关测试全绿。
+- 三路独立 6 维审计：D1/D4/D6 通过，D2/D3/D5 有条件通过，**0 不通过**；阻断 0 / 严重 0。
+- 经验回传 121 条（scp tar 通道，远端一手核实）+ 知识图谱 +13 节点（总计 468）。
+
 ## [3.6.1] — 2026-11-03
 
 > **一句话**：经验回传 scp 通道从「逐文件传输」改为「tar 打包单次传输」——
