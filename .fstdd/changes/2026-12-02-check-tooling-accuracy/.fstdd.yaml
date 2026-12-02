@@ -1,0 +1,72 @@
+baseline:
+  at: '2026-12-02T05:40:06+00:00'
+  base_git_sha: 97c686ca6ea606401638dde26d83e648927506c1
+  clock_source: system
+  established_by: gate1
+  node_id: DESKTOP-TBJSBQ5
+change_id: 2026-12-02-check-tooling-accuracy
+complexity_score: null
+current_phase: deliver
+design_adjustments:
+  count: 0
+last_modified: '2026-12-02T08:48:27+00:00'
+mode: standard
+phases:
+  build:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-02T08:48:17+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: 用户确认原文（2026-12-02 16:47 对话）：确认 Gate 3。[F:pytest] upstream
+      全量 1214 passed / 5 skipped，commands/ 609/609，仓库根 385 passed；[F:ci] check-failures
+      11 通过/0 警/0 错 + check-drift 闸1闸2 PASS；[F:tc] TC 覆盖 38/38，5 切片 record-slice 留痕；[F:review]
+      C1 三代理评审 PASS-with-notes ×3（修复 5 项/判读 7 项/backlog 3 项）；[D] 上述证据链齐 ⇒ BUILD 质量验收放行，进
+      DELIVER
+    slices_completed:
+      '1':
+        new_tests: 8
+        tc_coverage: TC-AND-001,TC-AND-002,TC-AND-003,TC-AND-004,TC-AND-005,TC-AND-006
+        verified_at: '2026-12-02T06:05:00+00:00'
+      '2':
+        new_tests: 7
+        tc_coverage: TC-RGS-001,TC-RGS-002,TC-RGS-003,TC-RGS-004,TC-RGS-005,TC-RGS-006
+        verified_at: '2026-12-02T07:05:00+00:00'
+      '3':
+        new_tests: 12
+        tc_coverage: TC-EGE-001,TC-EGE-002,TC-EGE-003,TC-EGE-004,TC-EGE-005,TC-EGE-006,TC-EGE-007,TC-EGE-008
+        verified_at: '2026-12-02T06:33:00+00:00'
+      '4':
+        new_tests: 16
+        tc_coverage: TC-PTS-001,TC-PTS-002,TC-PTS-003,TC-PTS-004,TC-PTS-005,TC-PTS-006,TC-PTS-007,TC-PTS-008,TC-PTS-009,TC-PTS-010
+        verified_at: '2026-12-02T06:57:00+00:00'
+      '5':
+        new_tests: 8
+        tc_coverage: TC-SEA-001,TC-SEA-002,TC-SEA-003,TC-SEA-004,TC-SEA-005,TC-SEA-006,TC-SEA-007,TC-SEA-008
+        verified_at: '2026-12-02T07:13:00+00:00'
+    status: completed
+  deliver:
+    status: in_progress
+  spec:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-02T05:56:13+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: '[F] D哥 2026-12-02 经 AskUserQuestion 确认：Gate 2 通过，C5 按实测矩阵全量对齐（常量补
+      7 键 / 渲染器补 10 段 / 解析器补 6 段 / md 模板 12→15 段）；_TRIVIAL 盲区入 backlog 本 change 不修'
+    status: completed
+  understand:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-02T05:40:06+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: '[F:backlog] 4 条已知遗留已入 .fstdd/backlog.md（(g) 文件级计数 / (q) 无
+      scope 收窄 / audit_silent_except 正则漏 16 处 / 全局库无环境变量入口）；[F:grep] canon.py 的 CANONICAL_PROPOSAL_TEMPLATE
+      无 scope 段（grep scope = 0 命中），而两个 templates/canonical/proposal.yaml 有 ⇒ 新增 C5；[F:code]
+      ci.py:410 实读全文 findall、ci.py:1028 实读无 scope 过滤、audit_silent_except.py:24 实读行尾锚定正则、experience.py:216
+      实读仅 config 分支；[D] 5 项同属「判据与声明不符」⇒ 同批修；D哥 于 Gate 1 确认「全过（含 C5）」'
+    status: completed
+score_confidence: null
+status: active
+task_type: code
+traceability:
+  spec_scenarios: 0
+  tc_cases: 0
+  test_functions: 0
+version: '3.0'

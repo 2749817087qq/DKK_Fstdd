@@ -46,6 +46,40 @@ from fstdd.cli.commands._proposal_anchors import (  # noqa: E402
 
 SYNTH = "2026-01-01-pxf-synth"
 
+# 2026-12-02-check-tooling-accuracy（TC-PTS-007）：15 段全填 yaml —— 在原 9 字段
+# 合成样本上补 6 个新段（critical / risk_assessment / anchoring / scope / anti_goals /
+# alternatives_considered），断言渲染→解析往返 15 字段逐项相等。
+_NEW_SECTIONS_YAML = """\
+constraints:
+  - "约束一"
+stakeholders:
+  - "干系人甲"
+non_goals:
+  - "不做 A"
+critical:
+  is_critical: true
+  risk_assessment:
+    safety_critical: false
+    financial: false
+    cross_system: true
+anchoring:
+  level: L3
+  reference_changes:
+    - "2026-10-07-tool-defect-fixes"
+  anchor_implementations: []
+scope:
+  paths:
+    - "upstream/fstdd/cli/commands/ci.py"
+  exempt:
+    - "upstream/tests/legacy/"
+anti_goals:
+  - "把 WARN 改成静默 PASS"
+alternatives_considered:
+  - option: "方案B"
+    tradeoff: "成本高"
+    rejected_because: "收益不足"
+"""
+
 _SYNTH_YAML = """\
 meta:
   change_id: "2026-01-01-pxf-synth"
@@ -76,7 +110,7 @@ impact:
     - "无"
 success_criteria:
   - "标准一"
-"""
+""" + _NEW_SECTIONS_YAML
 
 # 历史形态（渲染器改造前的 h3 直挂）：同一份数据的 md 等价体
 _H3_FORM_MD = """\
@@ -225,6 +259,24 @@ def test_tc_pxf_002_extract_returns_nonempty_without_leak(tmp_path):
     )
     cap_names = {"cap-alpha", "cap-beta"}
     assert _leaked_capability_items(data["what_changes"], cap_names) == []
+
+    # ── TC-PTS-007（2026-12-02-check-tooling-accuracy）：15 字段往返 ──
+    # constraints / stakeholders / non_goals / success_criteria：逐项相等
+    assert data["constraints"] == ["约束一"], data["constraints"]
+    assert data["stakeholders"] == ["干系人甲"], data["stakeholders"]
+    assert data["non_goals"] == ["不做 A"], data["non_goals"]
+    # success_criteria 渲染成 `- [ ] 条目`（checkbox 形态），解析回读带 `[ ]` 前缀
+    assert data["success_criteria"] == ["[ ] 标准一"], data["success_criteria"]
+    # 6 个新键：非空 + 内容要素在场（列表型回读，形态与渲染器输出一致）
+    assert isinstance(data["critical"], list) and data["critical"], data["critical"]
+    assert any("is_critical" in x for x in data["critical"])
+    assert isinstance(data["risk_assessment"], list) and data["risk_assessment"]
+    assert any("cross_system" in x for x in data["risk_assessment"])
+    assert any("L3" in x for x in data["anchoring"]), data["anchoring"]
+    assert any("ci.py" in x for x in data["scope"]), data["scope"]
+    assert data["anti_goals"] == ["把 WARN 改成静默 PASS"], data["anti_goals"]
+    assert any("方案B" in x and "收益不足" in x for x in data["alternatives_considered"]), \
+        data["alternatives_considered"]
 
 
 def test_tc_pxf_002b_leak_detector_is_not_vacuous():

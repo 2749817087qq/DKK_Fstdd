@@ -31,6 +31,14 @@ from fstdd.cli.commands import experience as E
 REPO = Path(__file__).resolve().parents[3]  # tests/commands/x.py → 仓库根
 
 
+# conftest autouse 隔离（TC-EGE-005）会把全局库 env 指到 pytest 临时树；本文件
+# 专测 config.experience.global_dir 与默认 HOME 语义 ⇒ 删 env 回到 config 语义
+# （SC-005 AND：既有显式 global_dir 用法保持有效）。
+@pytest.fixture(autouse=True)
+def _config_pinned_global_dir(_isolate_global_experiences_dir, monkeypatch):
+    monkeypatch.delenv("FSTDD_GLOBAL_EXPERIENCES_DIR", raising=False)
+
+
 def _write_cfg(root: Path, global_dir: str) -> None:
     cfg_dir = root / ".fstdd" / "config.d"
     cfg_dir.mkdir(parents=True, exist_ok=True)

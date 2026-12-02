@@ -1,0 +1,113 @@
+# spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+# capability: proposal-tri-source-alignment（proposal 模板 / 渲染器 / 解析器三方对齐）
+
+meta:
+  capability: "proposal-tri-source-alignment"
+  change_id: "2026-12-02-check-tooling-accuracy"
+  created: "2026-12-02T06:22:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: |
+      `fstdd new` 的真实 scaffold 源 `canon.py::CANONICAL_PROPOSAL_TEMPLATE`
+      补齐到与 `templates/canonical/proposal.yaml` 同键集，使新建 change 的
+      proposal.yaml 从出生就含 `scope` 等字段位。
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=实测常量 8 键 / 两份 templates 文件 15 键，差集 = scope, constraints, stakeholders, risk_areas, critical, anchoring, finance；本 change 由 `fstdd new` 生成的 proposal.yaml 确实无 scope 段"
+        given: "执行 `fstdd new 2026-12-03-tmp-probe --task-type code` 创建一个临时 change"
+        when: "读取生成的 `canonical/proposals/2026-12-03-tmp-probe.yaml` 顶层键"
+        then: "SHALL 含 `scope` / `constraints` / `stakeholders` / `risk_areas` / `critical` / `anchoring` / `impact` 七个键"
+        and:
+          - "`scope` 键 SHALL 是 `paths:` 空列表 + `exempt:` 空列表的骨架形态（可直接填写，非 null）"
+          - "`finance` 键 SHALL NOT 出现在常量里（领域扩展，本 change 不补，见 non_goals）"
+
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=负向样本：常量经 `.format(change_name=..., created_at=...)` 渲染，补段若含裸花括号会抛 KeyError"
+        given: "常量已补齐 7 个键"
+        when: "执行 `CANONICAL_PROPOSAL_TEMPLATE.format(change_name='x', created_at='2026-01-01T00:00:00+00:00')`"
+        then: "SHALL NOT 抛 `KeyError` / `IndexError` / `ValueError`"
+        and:
+          - "新增段落的占位符 SHALL 只用 `{change_name}` / `{created_at}` 两个既有键"
+          - "需要字面花括号时 SHALL 写成 `{{` / `}}`"
+
+  - id: REQ-002
+    description: |
+      渲染器 `_generate_proposal` 的输出段集从 5 段扩到 15 段，使
+      `proposal.md` 里能看到 yaml 中写过的全部内容。
+    scenarios:
+      - id: SC-003
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=canon.py:390-460 实读：仅输出 H2_WHY / H2_WHAT_CHANGES / H2_CAPABILITIES / H2_IMPACT / H2_SUCCESS_CRITERIA 五个 h2；本 change 的 proposal.md 实测只有 4 个 h2（缺 Impact，因 yaml 无 impact 键）"
+        given: "一份填满了全部 15 段内容的 proposal.yaml"
+        when: "执行 `fstdd canon generate <change>`"
+        then: "产出的 `proposal.md` SHALL 含 15 个 h2 段：Why / What Changes / Capabilities / Impact / Constraints / Stakeholders / Risk Areas / NonGoals / Critical / Risk Assessment / Anchoring / Scope / Anti-Goals / Alternatives / Success Criteria"
+        and:
+          - "段标题文字 SHALL 与 `.fstdd/templates/proposal.md` 的 `STDD-MARKER` 声明一一对应"
+          - "`## Impact` 段 SHALL 在 yaml 的 `impact` 有内容时输出（当前恒不输出的根因是两处模板都没有 `impact` 键）"
+
+      - id: SC-004
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=既有渲染器行为：`if changes:` / `if criteria:` 等条件输出，空段不写"
+        given: "一份只填了 `why` 与 `success_criteria`、其余段为空列表的 proposal.yaml"
+        when: "执行 `fstdd canon generate <change>`"
+        then: "`proposal.md` SHALL 只含 Why 与 Success Criteria 两段"
+        and:
+          - "SHALL NOT 输出 13 个空标题（`## Constraints` 后跟空行这种）"
+
+      - id: SC-005
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=负向样本：既有测试 test_proposal_extraction_fidelity.py 断言渲染→解析往返，段数变化会破坏其硬编码期望"
+        given: "一份改动前就已存在的 `proposal.md`（只有 4~5 个 h2，无 Scope / Anti-Goals / Alternatives）"
+        when: "执行 `fstdd extract_proposal` 解析该旧文件"
+        then: "解析 SHALL 成功，缺失的新段回读为空列表"
+        and:
+          - "SHALL NOT 因新增段的 h2 不存在而抛异常或返回 None"
+
+  - id: REQ-003
+    description: |
+      解析器 `extract_proposal` 能回读新增的 6 段，与渲染器输出形成闭环。
+    scenarios:
+      - id: SC-006
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=extract_proposal.py 导入 9 个 H2 锚点，返回字典含 why/what_changes/capabilities/impact/constraints/stakeholders/risk_areas/non_goals/success_criteria；无 critical/risk_assessment/anchoring/scope/anti_goals/alternatives_considered"
+        given: "一份含 15 段完整内容的 `proposal.md`"
+        when: "执行 `fstdd extract_proposal <proposal.md>`"
+        then: "返回的字典 SHALL 含 `critical` / `risk_assessment` / `anchoring` / `scope` / `anti_goals` / `alternatives_considered` 六个新键"
+        and:
+          - "六个新键的值 SHALL 为列表（与既有 `constraints` / `stakeholders` 同类型）"
+
+      - id: SC-007
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=design.md 决策 5：判据是往返闭环而非文件相似"
+        given: "一份填满 15 段的 proposal.yaml"
+        when: "先 `canon generate` 得到 md，再 `extract_proposal` 解析该 md"
+        then: "解析结果的 15 个字段 SHALL 与源 yaml 的对应字段逐项相等"
+        and:
+          - "`what_changes` 的条目 SHALL NOT 混入 capability 条目（既有 `CAPABILITY_H3_ANCHORS` 截断逻辑必须继续生效）"
+
+  - id: REQ-004
+    description: |
+      两个 markdown 模板副本同步补 3 段，保证「模板声明形态」与渲染器输出一致。
+    scenarios:
+      - id: SC-008
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=实测两份 templates/proposal.md 均为 12 段（13 个 STDD-MARKER，含 title），无 Scope / Anti-Goals / Alternatives"
+        given: "两份文件 `.fstdd/templates/proposal.md` 与 `upstream/.fstdd/templates/proposal.md`"
+        when: "统计 `^## ` 段数并提取 `STDD-MARKER` 名称"
+        then: "两份文件 SHALL 各含 15 个 h2 段，且新增三段 `STDD-MARKER` 名分别为 `scope` / `anti_goals` / `alternatives_considered`"
+        and:
+          - "两份文件 SHALL 逐字相同（`diff` 无差异）"
+          - "新增段 SHALL 保留 `<!-- STDD-MARKER: ... -->` 注释行（与既有 12 段同形态）"
+
+      - id: SC-009
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:22:00+00:00 source=EXP 教训「模板是三源不是两源」；本 change 的 anti_goal 明确禁止「只改两个 templates 就宣称修好」"
+        given: "两份 md 模板已补 3 段、`canon.py` 常量已补 7 键"
+        when: "执行 `fstdd new <tmp>` 并检查产物 + `canon generate` 后检查 md"
+        then: "三源 SHALL 一致：常量产物含 scope 骨架、md 含 15 段、往返解析 15 字段相等"
+        and:
+          - "SHALL NOT 只改 templates 文件而不改 `canon.py` 常量（`fstdd new` 读的是常量）"

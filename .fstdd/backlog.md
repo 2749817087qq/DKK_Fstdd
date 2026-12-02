@@ -55,6 +55,16 @@
 > ⑤ spike 通道 ⇒ `2026-12-01-spike-channel`（`fstdd new --spike` + 全入口拒绝 + `ci check-spikes`）；
 > ⑥ commit 格式 ⇒ `2026-12-01-ci-redgreen-commit-checks` 的 (r)。
 
+<!-- 以下 4 条源自 2026-12-02 检查工具精度修正（2026-12-02-check-tooling-accuracy），均为该 change 明确排除的相邻盲区 -->
+
+- [ ] [2026-12-02-check-tooling-accuracy] `tools/audit_silent_except.py` 的 `_TRIVIAL` 只认 `pass` / `continue` / `return None|[]|{}|False|0|''|""`，**不认「赋值空容器」形态**：`config = {}` / `data = {}` / `detail = ""` / `tagged = set()` 语义上同样是静默吞错，却逃过审计（实测 6 处：`ci.py:885` `ci.py:1335` `experience.py:225` `_dryrun.py:72` `share_experience.py:499` `install_workbuddy_skills.py:137` 附近）—— 本 change 只放宽 `_SWALLOW`（让 except 行可见），不动 `_TRIVIAL`。要修须先定「`x = None` 初始化」与「`config = {}` 兜底」如何区分，属独立判据设计
+- [ ] [2026-12-02-check-tooling-accuracy] `_SWALLOW` 仍不认带 `as e` 的形态：`except Exception as e:  # noqa: BLE001` 中 `as e` 位于冒号前，不匹配 `\s*:?\s*(?:#.*)?$`（本仓 `tools/audit_silent_except.py:97` 即此形态）—— 放宽到 `\s*(?:as\s+\w+)?\s*:?\s*(?:#.*)?$` 即可覆盖，但会改变既有口径（当前 17 处带注释 except 里有 1 处属此形态），需评估影响面后单独做
+- [ ] [2026-12-02-check-tooling-accuracy] `fstdd new` 生成的 `canonical/specs/code/<change-id>.yaml` 占位**命名违反 D2 三分法**（code spec 应按 `meta.capability` 命名，不是 change_id）—— 本 change 已手工删除占位并改 `.canon-index.yaml` 为 5 个 capability 条目。`canon.py:271` 的 `index_data["specs"]["code"][change_name]` 同样按 change_id 登记，与 `_build_merge_plan` 的 `meta.capability` 口径不一致
+- [ ] [2026-12-02-check-tooling-accuracy] `fstdd canon generate --all` 扫的是**项目级** `.fstdd/canonical/`（5 个 10 月老 change 的 yaml），会重写 `.fstdd/archive/<老 change>/proposal.md`、`specs/*/spec.md` 与 `caveman_summary.txt` —— 实测一次误操作改了 12 个已跟踪文件 + 新增 2 个（已 `git checkout --` 回退）。`--all` 应默认 dry-run 或限定在 active change 内
+- [ ] [2026-12-02-check-tooling-accuracy] `_strip_code_fences` 对**不配对围栏**（只有 ``` 开、无闭）静默按无围栏处理 ⇒ 围栏内的 `#### Scenario:` 会被误计入分块（方向安全：多计不漏计，且 TC-AND-005 只锁「配对围栏」语义）—— C1 评审提出，属判据精化非缺陷
+- [ ] [2026-12-02-check-tooling-accuracy] `(q)` 清洗后 dropped pattern 与 (b) 的留痕口径不一致：`(q)` 静默丢弃、`(b)` 消息回显 —— 两检查应统一留痕形态（建议都在消息里列 dropped 清单）
+- [ ] [2026-12-02-check-tooling-accuracy] `(q)` exempt 覆盖全部 scope 时降级**全量**（比 exempt 部分扣除更宽）—— 方向安全（少过滤 = 对旧 change 宽容），但语义上「exempt 全扣」更应等于「无测试文件」空集而非全量，需与 (b) 一起定统一口径
+
 ## 已处理
 
 - [x] [2026-10-31] 服务器 `/home/ubuntu/fstdd-inbox/` 的 3 个不完整批次 —— 已由 D哥 确认删除（2026-10-31 20:46，精确路径逐个 `rm -rf`，删后验证 3 个 GONE、完整批次 `203459` 的 112 files 完好）

@@ -20,8 +20,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ROOTS = ("upstream/fstdd", "tools")
 
-# except 子句：裸 except / except Exception / except BaseException（可选捕获为 e 再不用）
-_SWALLOW = re.compile(r"^\s*except\s*(?:Exception|BaseException)\s*:?\s*$")
+# except 子句：裸 except / except Exception / except BaseException。
+# 2026-12-02-check-tooling-accuracy：冒号后允许可选的 `#` 行尾注释 ——
+# `except Exception:  # noqa: BLE001` 形态此前因要求行尾干净而完全逃过审计
+# （本仓实测 17 处该形态，放宽后 +11 处入册）。`as e` 形态（捕获名在冒号前）
+# 仍不识别，已入 backlog。
+_SWALLOW = re.compile(r"^\s*except\s*(?:Exception|BaseException)\s*:?\s*(?:#.*)?$")
 # 吞掉的第一条语句（块内允许空行与注释）
 _TRIVIAL = re.compile(r"^\s*(?:pass|continue|return\s+(?:None|\[\]|\{\}|False|0|''|\"\"))\s*$")
 

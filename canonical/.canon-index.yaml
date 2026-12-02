@@ -28,6 +28,7 @@ proposals:
   2026-12-01-experience-debug-methodology: proposals/2026-12-01-experience-debug-methodology.yaml
   2026-12-01-proposal-testplan-template-enhance: proposals/2026-12-01-proposal-testplan-template-enhance.yaml
   2026-12-01-spike-channel: proposals/2026-12-01-spike-channel.yaml
+  2026-12-02-check-tooling-accuracy: proposals/2026-12-02-check-tooling-accuracy.yaml
 specs:
   agent:
     2026-09-19-notices-authenticity-gate: specs/agent/2026-09-19-notices-authenticity-gate.yaml
@@ -53,6 +54,7 @@ specs:
     2026-12-01-experience-debug-methodology: specs/agent/2026-12-01-experience-debug-methodology.yaml
     2026-12-01-proposal-testplan-template-enhance: specs/agent/2026-12-01-proposal-testplan-template-enhance.yaml
     2026-12-01-spike-channel: specs/agent/2026-12-01-spike-channel.yaml
+    2026-12-02-check-tooling-accuracy: specs/agent/2026-12-02-check-tooling-accuracy.yaml
     inbox-api-only-write: specs/agent/inbox-api-only-write.yaml
     inbox-deploy: specs/agent/inbox-deploy.yaml
   code:
@@ -75,11 +77,14 @@ specs:
     canon-merge-automation: specs/code/canon-merge-automation.yaml
     canonical-hash-integrity: specs/code/canonical-hash-integrity.yaml
     change-dir-resolution: specs/code/change-dir-resolution.yaml
+    ci-and-count-per-scenario: specs/code/ci-and-count-per-scenario.yaml
     ci-check-accuracy: specs/code/ci-check-accuracy.yaml
     ci-commit-format-check: specs/code/ci-commit-format-check.yaml
     ci-red-green-check: specs/code/ci-red-green-check.yaml
+    ci-redgreen-scope-narrowing: specs/code/ci-redgreen-scope-narrowing.yaml
     detection-voice: specs/code/detection-voice.yaml
     dry-run-fidelity: specs/code/dry-run-fidelity.yaml
+    experience-global-dir-env: specs/code/experience-global-dir-env.yaml
     experience-global-storage: specs/code/experience-global-storage.yaml
     experience-io-contract: specs/code/experience-io-contract.yaml
     experience-type-debugging: specs/code/experience-type-debugging.yaml
@@ -92,11 +97,13 @@ specs:
     porcelain 路径解码: specs/code/porcelain 路径解码.yaml
     proposal-extraction-fidelity: specs/code/proposal-extraction-fidelity.yaml
     proposal-template: specs/code/proposal-template.yaml
+    proposal-tri-source-alignment: specs/code/proposal-tri-source-alignment.yaml
     quarantine-opt-in-safety: specs/code/quarantine-opt-in-safety.yaml
     release-tooling-accuracy: specs/code/release-tooling-accuracy.yaml
     repo-hygiene: specs/code/repo-hygiene.yaml
     scan-coverage: specs/code/scan-coverage.yaml
     scope.exempt 显式豁免: specs/code/scope.exempt 显式豁免.yaml
+    silent-except-audit-coverage: specs/code/silent-except-audit-coverage.yaml
     spike-channel: specs/code/spike-channel.yaml
     test-suite-portability: specs/code/test-suite-portability.yaml
     test-teardown-resilience: specs/code/test-teardown-resilience.yaml

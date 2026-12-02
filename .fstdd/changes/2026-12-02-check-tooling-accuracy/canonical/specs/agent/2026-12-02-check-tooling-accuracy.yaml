@@ -1,0 +1,91 @@
+# agent_spec.yaml — Agent 验证规格（Canonical YAML，AI 主读文档）
+# 判据是端到端可见 + 可回读，不是「文件长得一样」。
+
+meta:
+  task_id: "check-tooling-accuracy-verify"
+  change_id: "2026-12-02-check-tooling-accuracy"
+  created: "2026-12-02T06:30:00+00:00"
+  task_type: code
+  system: "FSTDD 检查工具层（ci.py 判据 / audit_silent_except.py / experience.py / canon.py 三源）"
+
+preconditions:
+  - "C1~C5 五项代码改动已落盘（ci.py / audit_silent_except.py / experience.py / canon.py / _proposal_anchors.py / extract_proposal.py）"
+  - "本 change 的 audit/except-points.yaml 已刷新到 36 条"
+  - "两份 templates/proposal.md 已补 3 段"
+  - "console 为 UTF-8 且 PYTHONUTF8=1（否则中文断言按 gbk 解码失败）"
+
+steps:
+  - id: CP-1
+    description: "(g) 单 scenario 内 6 个 AND 必须报 WARN 并点名到 scenario"
+    action: "python -m pytest upstream/tests/commands/test_ci_and_count.py -k per_scenario -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "passed"
+
+  - id: CP-2
+    description: "(q) 声明 scope 后只要求 scope 内的测试文件，scope 外的不计入"
+    action: "python -m pytest upstream/tests/commands/test_ci_redgreen_scope.py -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-3
+    description: "审计器识别行尾带注释的 except：总数 36（原 25 + 新增 11）"
+    action: "python tools/audit_silent_except.py"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "36 处"
+
+  - id: CP-4
+    description: "审计哨兵零漂移：审计表 36 条与实况完全匹配"
+    action: "python tools/audit_silent_except.py --check"
+    assertions:
+      - type: exit_code
+        expected: 0
+      - type: stdout_contains
+        expected: "通过"
+
+  - id: CP-5
+    description: "环境变量生效：FSTDD_GLOBAL_EXPERIENCES_DIR 覆盖默认全局库，且 list 回显来源"
+    action: "python -m pytest upstream/tests/commands/test_experience_global_dir_env.py -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-6
+    description: "fstdd new 产物含 scope 段（常量为真实 scaffold 源）"
+    action: "python -c \"import sys; sys.path.insert(0,'upstream'); import yaml; from fstdd.cli.commands.canon import CANONICAL_PROPOSAL_TEMPLATE as T; d=yaml.safe_load(T.format(change_name='x', created_at='2026-01-01T00:00:00+00:00')); assert 'scope' in d and d['scope'] is not None, list(d)\""
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-7
+    description: "canon generate 的 proposal.md 含 15 个 h2 段"
+    action: "python -m pytest upstream/tests/commands/test_proposal_tri_source.py -k fifteen_sections -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-8
+    description: "渲染→解析往返闭环：15 字段逐项相等"
+    action: "python -m pytest upstream/tests/commands/test_proposal_extraction_fidelity.py -q"
+    assertions:
+      - type: exit_code
+        expected: 0
+
+  - id: CP-9
+    description: "两份 md 模板逐字节相同且各含 15 段"
+    action: "python -c \"import re; from pathlib import Path; a=Path('.fstdd/templates/proposal.md').read_bytes(); b=Path('upstream/.fstdd/templates/proposal.md').read_bytes(); assert a==b, 'differ'; n=len(re.findall(r'^## ', a.decode('utf-8'), re.M)); assert n==15, n\""
+    assertions:
+      - type: exit_code
+        expected: 0
+
+rollback:
+  steps:
+    - "git checkout -- upstream/fstdd/cli/commands/ci.py upstream/fstdd/cli/commands/experience.py upstream/fstdd/cli/commands/canon.py upstream/fstdd/cli/commands/_proposal_anchors.py upstream/fstdd/cli/commands/extract_proposal.py tools/audit_silent_except.py"
+    - "git checkout -- .fstdd/templates/proposal.md upstream/.fstdd/templates/proposal.md"
+    - "删除本 change 的 audit/except-points.yaml（若需回退到「无活表」状态）"

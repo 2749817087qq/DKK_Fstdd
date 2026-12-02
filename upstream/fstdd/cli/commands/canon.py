@@ -12,6 +12,16 @@ from ._proposal_anchors import (
     H2_CAPABILITIES,
     H2_IMPACT,
     H2_SUCCESS_CRITERIA,
+    H2_CONSTRAINTS,
+    H2_STAKEHOLDERS,
+    H2_RISK_AREAS,
+    H2_NON_GOALS,
+    H2_SCOPE,
+    H2_ANTI_GOALS,
+    H2_ALTERNATIVES,
+    H2_CRITICAL,
+    H2_RISK_ASSESSMENT,
+    H2_ANCHORING,
     H3_NEW_CAPABILITIES,
     H3_MODIFIED_CAPABILITIES,
     IMPACT_SECTIONS,
@@ -115,6 +125,29 @@ capabilities:
     - name: "TODO"
       description: "TODO: 修改能力说明"
 
+impact:
+  code: []                    # 代码层面：受影响文件 / 模块清单
+  config: []                  # 配置层面：配置变更清单
+  infrastructure: []          # 基础设施：部署 / 依赖变更清单
+
+# ===== 范围锁（anti-drift-gates）：本 change 允许改动的路径 =====
+# 声明后 `ci check-failures` 的 (b)/(q) 按此严格比对；不声明只 WARN（老 change 不爆红）。
+# 路径写法：目录以 / 结尾（匹配其后代），其余按 fnmatch glob。不要写宽前缀。
+scope:
+  paths: []
+  exempt: []                  # 会出现在 diff 里但不属本 change 的路径（显式申报）
+
+constraints:
+  - "TODO: 技术/资源/时间约束"
+
+stakeholders:
+  - "TODO: 受影响方或相关角色"
+
+risk_areas:
+  - capability: "TODO"
+    risk: "TODO: 风险描述"
+    mitigation: "TODO: 缓解措施"
+
 # ===== 非目标 / 反目标 / 替代方案（2026-12-01-proposal-testplan-template-enhance）=====
 # 三段解决同一类失败：范围蔓延，以及「压根没想过还有别的做法」。
 # MUST 填写或显式声明跳过；留空 `- ""` 视为未填，Gate 1 前须补齐。
@@ -128,6 +161,18 @@ alternatives_considered:
   - option: "TODO: 曾认真考虑过的替代方案"
     tradeoff: "TODO: 它的主要代价/收益权衡"
     rejected_because: "TODO: 排除原因（写不出原因 = 没真考虑过）"
+
+critical:
+  is_critical: false          # true 时 Phase 2 须通过锚定评估
+  risk_assessment:
+    safety_critical: false    # 认证/授权/加密/数据保护
+    financial: false          # 金融交易或资金流转
+    cross_system: false       # 多系统协调
+
+anchoring:
+  level: L1                   # L1 行为 / L2 接口 / L3 模式 / L4 基准
+  reference_changes: []       # L3 时引用的 Change ID
+  anchor_implementations: []  # L4 时附参考代码路径
 
 success_criteria:
   - "TODO: 可验证的成功标准 1"
@@ -446,6 +491,121 @@ def _generate_one(project_root: Path, change_id: str, gen_type: str,
             for it in items:
                 lines.append(f"- {it}")
             lines.append("")
+
+    # ---- 2026-12-02-check-tooling-accuracy：三方对齐，5 段 → 15 段 ----
+    # 渲染顺序 = 模板 `.fstdd/templates/proposal.md` 的 STDD-MARKER 声明顺序，
+    # 解析器按同名 h2 回读（同一锚点源 `_proposal_anchors`）。
+    def _emit_list_section(heading: str, items) -> None:
+        """空段不输出（SC-004）：SHALL NOT 出现空标题。"""
+        items = [str(i) for i in (items or []) if str(i).strip()]
+        if not items:
+            return
+        lines.append(f"## {heading}")
+        lines.append("")
+        for it in items:
+            lines.append(f"- {it}")
+        lines.append("")
+
+    _emit_list_section(H2_CONSTRAINTS, data.get("constraints"))
+    _emit_list_section(H2_STAKEHOLDERS, data.get("stakeholders"))
+
+    risk_areas = data.get("risk_areas") or []
+    risk_rows = []
+    for r in risk_areas:
+        if not isinstance(r, dict):
+            continue
+        cap = str(r.get("capability", "") or "").strip()
+        risk = str(r.get("risk", "") or "").strip()
+        mitigation = str(r.get("mitigation", "") or "").strip()
+        if not risk:
+            continue
+        if cap:
+            row = f"capability: {cap} — {risk}"
+            if mitigation:
+                row += f"（缓解：{mitigation}）"
+            risk_rows.append(row)
+        else:
+            risk_rows.append(risk)
+    if risk_rows:
+        lines.append(f"## {H2_RISK_AREAS}")
+        lines.append("")
+        for row in risk_rows:
+            lines.append(f"- {row}")
+        lines.append("")
+
+    _emit_list_section(H2_NON_GOALS, data.get("non_goals"))
+
+    critical = data.get("critical", {}) or {}
+    ra = critical.get("risk_assessment", {}) or {}
+    if critical.get("is_critical") or any(
+        ra.get(k) for k in ("safety_critical", "financial", "cross_system")
+    ):
+        lines.append(f"## {H2_CRITICAL}")
+        lines.append("")
+        lines.append(f"- is_critical：{bool(critical.get('is_critical'))}")
+        for k in ("safety_critical", "financial", "cross_system"):
+            lines.append(f"- **{k}**：{bool(ra.get(k))}")
+        lines.append("")
+
+    if ra and any(ra.get(k) for k in ("safety_critical", "financial", "cross_system")):
+        lines.append(f"## {H2_RISK_ASSESSMENT}")
+        lines.append("")
+        for k in ("safety_critical", "financial", "cross_system"):
+            lines.append(f"- **{k}**：{bool(ra.get(k))}")
+        lines.append("")
+
+    anchoring = data.get("anchoring", {}) or {}
+    if anchoring.get("level"):
+        lines.append(f"## {H2_ANCHORING}")
+        lines.append("")
+        lines.append(f"- **level**：{anchoring.get('level')}")
+        if anchoring.get("reference_changes"):
+            lines.append(f"- **reference_changes**：{'、'.join(str(x) for x in anchoring['reference_changes'])}")
+        if anchoring.get("anchor_implementations"):
+            lines.append(f"- **anchor_implementations**：{'、'.join(str(x) for x in anchoring['anchor_implementations'])}")
+        lines.append("")
+
+    scope = data.get("scope", {}) or {}
+    scope_paths = [str(p) for p in (scope.get("paths") or []) if str(p).strip()]
+    scope_exempt = [str(p) for p in (scope.get("exempt") or []) if str(p).strip()]
+    if scope_paths or scope_exempt:
+        lines.append(f"## {H2_SCOPE}")
+        lines.append("")
+        if scope_paths:
+            lines.append("**允许改动（paths）**：")
+            for p in scope_paths:
+                lines.append(f"- {p}")
+            lines.append("")
+        if scope_exempt:
+            lines.append("**豁免申报（exempt）**：")
+            for p in scope_exempt:
+                lines.append(f"- {p}")
+            lines.append("")
+
+    _emit_list_section(H2_ANTI_GOALS, data.get("anti_goals"))
+
+    alts = data.get("alternatives_considered") or []
+    alt_rows = []
+    for a in alts:
+        if not isinstance(a, dict):
+            continue
+        option = str(a.get("option", "") or "").strip()
+        if not option:
+            continue
+        tradeoff = str(a.get("tradeoff", "") or "").strip()
+        rejected = str(a.get("rejected_because", "") or "").strip()
+        row = option
+        if tradeoff:
+            row += f"（权衡：{tradeoff}）"
+        if rejected:
+            row += f" —— 排除原因：{rejected}"
+        alt_rows.append(row)
+    if alt_rows:
+        lines.append(f"## {H2_ALTERNATIVES}")
+        lines.append("")
+        for row in alt_rows:
+            lines.append(f"- {row}")
+        lines.append("")
 
     criteria = data.get("success_criteria", [])
     if criteria:

@@ -1,0 +1,65 @@
+# spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+# capability: ci-redgreen-scope-narrowing（(q) 红-绿证据按 scope 收窄）
+
+meta:
+  capability: "ci-redgreen-scope-narrowing"
+  change_id: "2026-12-02-check-tooling-accuracy"
+  created: "2026-12-02T05:37:13+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: |
+      `(q) check_regression_red_green` 的检查对象从「baseline 以来全部改动的测试文件」
+      收窄到「本 change 声明 scope 内的测试文件」（再扣 `scope.exempt`）。
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-12-02T05:37:16+00:00 source=97c686c ci.py:1028 实读 `files, reason = _iter_changed_files(change_dir, project_root)`，其后仅按 `_is_test_file` 过滤；上一批 4 个 change 共享 baseline，每份 test-plan 均被要求列 7 个测试文件（各自实际只新增 1 个）"
+        given: "change 已声明 `scope.paths`（含 `upstream/tests/`），baseline 以来改动了本 scope 内 1 个测试文件与 scope 外 6 个测试文件"
+        when: "执行 `fstdd ci check-failures <change>`"
+        then: "检查项 (q) SHALL 只对本 scope 内的那 1 个测试文件要求红-绿证据声明"
+        and:
+          - "SHALL NOT 把 scope 外的 6 个测试文件计入要求列表"
+
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-12-02T05:37:16+00:00 source=design.md 决策 2：`_load_change_scope` 返回 None 恰好表达「未声明」，直接对应「不过滤」的老行为"
+        given: "change 的 proposal.yaml 中不存在 `scope:` 段（或 `scope.paths` 为空）"
+        when: "执行 `fstdd ci check-failures <change>`"
+        then: "检查项 (q) SHALL 走全量路径（与改动前行为完全一致）"
+        and:
+          - "SHALL NOT 因缺少 scope 而返回 SKIP 或 FAIL（40+ 个老 change 会全部失效）"
+
+      - id: SC-003
+        confidence: high
+        evidence: "observed_at=2026-12-02T05:37:16+00:00 source=2026-11-13-scope-baseline-multichange 建立的 scope.exempt 机制；ci.py:581 已复用 guard._load_change_exempt"
+        given: "change 声明了 `scope.paths`，且 `scope.exempt` 中列了某个测试文件路径；baseline 以来该 exempt 路径下的测试文件也被改动"
+        when: "执行 `fstdd ci check-failures <change>`"
+        then: "该 exempt 路径下的测试文件 SHALL NOT 进入 (q) 的要求列表"
+        and:
+          - "exempt 的扣除 SHALL 与 (b) 范围锁使用同一实现（`_is_in_change_scope`）"
+
+  - id: REQ-002
+    description: |
+      scope 收窄不得削弱「改动了 scope 外文件」的检出 —— 该职责由 (b) 范围锁独立承担，
+      两条判据分工明确、不互相替代。
+    scenarios:
+      - id: SC-004
+        confidence: high
+        evidence: "observed_at=2026-12-02T05:37:16+00:00 source=design.md 风险表：(q) 收窄后可能漏检，缓解措施是与 (b) 分工"
+        given: "change 声明了 `scope.paths`（不含 `upstream/tests/other/`），但实际改动了 `upstream/tests/other/test_x.py`"
+        when: "执行 `fstdd ci check-failures <change>`"
+        then: "检查项 (b) SHALL 返回 FAIL（指出 `test_x.py` 越界）"
+        and:
+          - "检查项 (q) SHALL 不把 `test_x.py` 计入要求列表（(q) 只管本 scope 内）"
+          - "两者结论 SHALL 同时出现在输出中，SHALL NOT 因 (q) 不报而掩盖 (b) 的 FAIL"
+
+      - id: SC-005
+        confidence: medium
+        evidence: "observed_at=2026-12-02T05:37:16+00:00 source=design.md 风险表：「未见过的样本形态」负向测试"
+        given: "change 的 `scope.paths` 含 `..` 等非法模式（`_load_change_scope` 会剔除）"
+        when: "执行 `fstdd ci check-failures <change>`"
+        then: "剔除非法模式后若仍有合法 pattern，(q) SHALL 按合法 pattern 过滤"
+        and:
+          - "若剔除后 pattern 列表为空，(q) SHALL 降级为全量路径（与 SC-002 同）"

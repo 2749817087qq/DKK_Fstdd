@@ -59,6 +59,24 @@ def pytest_sessionfinish(session, exitstatus):
         mod.flush(session)
 
 
+# ---------------------------------------------------------------------------
+# 全局经验库测试隔离（TC-EGE-005，2026-12-02-check-tooling-accuracy）
+# ---------------------------------------------------------------------------
+# `experience add` 默认写全局库。不隔离时若某用例漏钉 config，就会写进开发机
+# 真实 HOME（实测曾污染 96 条 + 留陈旧锁）。改为 env `FSTDD_GLOBAL_EXPERIENCES_DIR`
+# 统一隔离（一次设置覆盖全部用例，subprocess 也能拿到）；每个用例各用各的
+# 临时目录，互不串写。monkeypatch 每用例结束自动恢复 —— 显式测 env/config
+# 分支的用例（test_experience_global_dir_env.py）在 fixture 之后自己 setenv/delenv
+# 覆盖即可。
+@pytest.fixture(autouse=True)
+def _isolate_global_experiences_dir(monkeypatch, tmp_path_factory):
+    import os
+    if os.environ.get("FSTDD_GLOBAL_EXPERIENCES_DIR", "").strip():
+        return  # 外部已显式设置 ⇒ 尊重，不覆盖（调试场景）
+    target = tmp_path_factory.mktemp("global-exp")
+    monkeypatch.setenv("FSTDD_GLOBAL_EXPERIENCES_DIR", str(target))
+
+
 @pytest.fixture
 def temp_project(tmp_path: Path) -> Path:
     """创建最小 STDD 项目骨架。"""

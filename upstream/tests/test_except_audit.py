@@ -172,3 +172,121 @@ def _in_scanned_roots(name: str, mod) -> bool:
         if base.is_dir() and any(base.rglob(name)):
             return True
     return False
+
+
+# =========================================================================== #
+# 2026-12-02-check-tooling-accuracy — TC-SEA-001..008
+# （_SWALLOW 放宽到「冒号后允许可选行尾注释」+ 审计表 36 条零漂移）
+# =========================================================================== #
+
+def _write_fake_repo(tmp_path: Path, code: str) -> Path:
+    """最小假仓库（与 test_guard_silent_except._make_repo 同形）。"""
+    (tmp_path / "upstream" / "fstdd").mkdir(parents=True)
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "upstream" / "fstdd" / "m.py").write_text(code, encoding="utf-8")
+    return tmp_path
+
+
+# ── TC-SEA-001 / SC-001：行尾注释形态被识别 ──────────────────
+def test_sea_001_trailing_comment_form_detected(tmp_path):
+    mod = _load_audit_module()
+    code = (
+        "def f():\n"
+        "    try:\n"
+        "        x = 1\n"
+        "    except Exception:  # noqa: BLE001\n"
+        "        pass\n"
+    )
+    pts = mod.scan(repo=_write_fake_repo(tmp_path, code))
+    assert len(pts) == 1, pts
+    assert pts[0]["line"] == 4
+    assert "noqa" in pts[0]["handler"], "handler 应保留注释原文"
+
+
+# ── TC-SEA-002 / SC-002：无注释形态不退化 ────────────────────
+def test_sea_002_clean_tail_form_still_detected(tmp_path):
+    mod = _load_audit_module()
+    code = (
+        "def f():\n"
+        "    try:\n"
+        "        x = 1\n"
+        "    except Exception:   \n"   # 冒号后仅尾随空格
+        "        pass\n"
+    )
+    pts = mod.scan(repo=_write_fake_repo(tmp_path, code))
+    assert len(pts) == 1, pts
+    assert pts[0]["line"] == 4
+
+
+# ── TC-SEA-003 / SC-003：BaseException 分支行为一致 ──────────
+def test_sea_003_base_exception_with_comment_detected(tmp_path):
+    mod = _load_audit_module()
+    code = (
+        "def f():\n"
+        "    try:\n"
+        "        x = 1\n"
+        "    except BaseException:  # noqa\n"
+        "        continue\n"
+    )
+    pts = mod.scan(repo=_write_fake_repo(tmp_path, code))
+    assert len(pts) == 1, pts
+    assert pts[0]["stmt"] == "continue"
+
+
+# ── TC-SEA-004 / SC-004：`as e` 形态不识别（保持改动前行为）──
+def test_sea_004_as_e_form_not_detected(tmp_path):
+    mod = _load_audit_module()
+    code = (
+        "def f():\n"
+        "    try:\n"
+        "        x = 1\n"
+        "    except Exception as e:  # noqa: BLE001\n"
+        "        pass\n"
+    )
+    pts = mod.scan(repo=_write_fake_repo(tmp_path, code))
+    assert pts == [], f"as e 形态不应被识别（已入 backlog）: {pts}"
+
+
+# ── TC-SEA-005 / SC-005：具体异常类型不识别 ──────────────────
+def test_sea_005_specific_exception_not_detected(tmp_path):
+    mod = _load_audit_module()
+    code = (
+        "def f():\n"
+        "    try:\n"
+        "        x = 1\n"
+        "    except ValueError:  # noqa\n"
+        "        pass\n"
+    )
+    pts = mod.scan(repo=_write_fake_repo(tmp_path, code))
+    assert pts == [], f"具体异常类型不应被识别: {pts}"
+
+
+# ── TC-SEA-006 / SC-006：放宽后哨兵 --check 在当前仓库通过 ────
+def test_sea_006_check_passes_on_current_repo():
+    """活表 36 条与放宽后的实况扫描零漂移（SC-006 / tasks 5.4）。"""
+    mod = _load_audit_module()
+    ok, msgs = mod.check(repo=REPO, table_path=_audit_table_path())
+    assert ok, f"哨兵误报: {msgs}"
+
+
+# ── TC-SEA-007 / SC-007：新增 11 条逐条分类、理由 >10 且不重复 ─
+def test_sea_007_new_entries_individually_classified():
+    table = yaml.safe_load(_audit_table_path().read_text(encoding="utf-8"))
+    new_pts = [p for p in table["points"] if str(p.get("id", "")).startswith("EA-1")]
+    assert len(new_pts) >= 11, f"新增条目不足 11: {len(new_pts)}"
+    justifications = set()
+    for p in new_pts:
+        j = str(p.get("justification", "")).strip()
+        assert len(j) > 10, f"{p['id']} justification 过短: {j!r}"
+        assert p["classification"] in ("合理容错", "意外吞错"), p["id"]
+        justifications.add(j)
+    assert len(justifications) == len(new_pts), "新增条目出现共用同一段理由"
+
+
+# ── TC-SEA-008 / SC-008：表缺失仍 fail-loud ──────────────────
+def test_sea_008_missing_table_still_fails_loud(tmp_path):
+    mod = _load_audit_module()
+    repo = _write_fake_repo(tmp_path, "def f():\n    return 1\n")
+    ok, msgs = mod.check(repo=repo, table_path=tmp_path / "不存在.yaml")
+    assert not ok, "表缺失必须判红（fail-loud 不因正则放宽而弱化）"
+    assert any("缺失" in m for m in msgs)

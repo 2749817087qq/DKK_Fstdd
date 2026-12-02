@@ -1,0 +1,94 @@
+# spec.yaml — 行为规格（Canonical YAML，AI 主读文档）
+# capability: silent-except-audit-coverage（审计器识别「行尾带注释」的 except）
+
+meta:
+  capability: "silent-except-audit-coverage"
+  change_id: "2026-12-02-check-tooling-accuracy"
+  created: "2026-12-02T06:02:00+00:00"
+  confidence: high
+
+requirements:
+  - id: REQ-001
+    description: |
+      `tools/audit_silent_except.py` 的 `_SWALLOW` 判据从「冒号后必须行尾」
+      放宽到「冒号后允许可选的 `#` 注释」，使 `except Exception:  # noqa: BLE001`
+      这一形态不再逃过审计。
+    scenarios:
+      - id: SC-001
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=实测 `grep -rnE '^\\s*except\\s+(Exception|BaseException)\\s*:\\s*#' upstream/fstdd tools | wc -l` = 17；当前 `_SWALLOW` 要求行尾干净（`tools/audit_silent_except.py:24`）⇒ 17 行全部不可见"
+        given: "源码中有一行为 `    except Exception:  # noqa: BLE001`，其块内首条实质语句为 `pass`"
+        when: "执行 `python tools/audit_silent_except.py`"
+        then: "该行 SHALL 被计入吞异常点（`handler` 字段保留完整原行，含注释）"
+        and:
+          - "计入后总数 SHALL 由 25 变为 36（新增 11 处，实测值）"
+
+      - id: SC-002
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=回归保护：`_SWALLOW` 原有能力必须不退化"
+        given: "源码中有一行为 `    except Exception:   `（冒号后仅尾随空格，无注释），块内首条语句为 `pass`"
+        when: "执行 `python tools/audit_silent_except.py`"
+        then: "该行 SHALL 仍被计入吞异常点（`\\s*$` 分支保持有效）"
+        and:
+          - "SHALL NOT 因新增 `(?:#.*)?` 分支而使「无注释」形态失效"
+
+      - id: SC-003
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=实测 17 行中含 1 行 `except BaseException:` 形态的等价类"
+        given: "源码中有一行为 `    except BaseException:  # noqa`，块内首条语句为 `continue`"
+        when: "执行 `python tools/audit_silent_except.py`"
+        then: "该行 SHALL 被计入吞异常点"
+        and:
+          - "`Exception` 与 `BaseException` 两个分支 SHALL 行为一致"
+
+      - id: SC-004
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=负向样本「注释在冒号前」：`except Exception as e:  # noqa` 中 `as e` 位于冒号之前，不匹配 `\\s*:?\\s*(?:#.*)?$`；实测 `tools/audit_silent_except.py:97` 即此形态，未出现在 17 行统计中"
+        given: "源码中有一行为 `    except Exception as e:  # noqa: BLE001`，块内首条语句为 `pass`"
+        when: "执行 `python tools/audit_silent_except.py`"
+        then: "该行 SHALL NOT 被计入吞异常点（保持改动前行为）"
+        and:
+          - "该盲区 SHALL 记入 `.fstdd/backlog.md`，标注「带 `as e` 的吞错形态未覆盖」"
+
+      - id: SC-005
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=负向样本：只认 Exception/BaseException，不认具体异常类型（改动前即如此）"
+        given: "源码中有一行为 `    except ValueError:  # noqa`，块内首条语句为 `pass`"
+        when: "执行 `python tools/audit_silent_except.py`"
+        then: "该行 SHALL NOT 被计入吞异常点"
+        and:
+          - "SHALL NOT 因放宽正则而把具体异常类型的 `except` 纳入扫描（会改变既有口径）"
+
+  - id: REQ-002
+    description: |
+      本 change 的活审计表 `audit/except-points.yaml` 必须与放宽后的扫描结果
+      **零漂移**，且新增的 11 条逐条分类（不得批量标 ignored / 批量复制同一理由）。
+    scenarios:
+      - id: SC-006
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=既有活表 `.fstdd/archive/2026-12-01-proposal-testplan-template-enhance/audit/except-points.yaml`：25 条，字段 `classification`/`severity`/`response`/`detection_path`/`justification`/`line`"
+        given: "本 change 的 `audit/except-points.yaml` 已刷新到 36 条"
+        when: "执行 `python tools/audit_silent_except.py --check`"
+        then: "哨兵 SHALL 返回通过（`ok=True`，无「未覆盖的吞异常点」也无「失效审计条目」）"
+        and:
+          - "比对 SHALL 沿用既有指纹口径（`(file, stmt, handler)` + ±5 行容差）"
+          - "`handler` 字段 SHALL 含行尾注释原文（否则同一 except 的带注释/不带注释两形态会被判为不同指纹）"
+
+      - id: SC-007
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=design.md 风险表：「新增条目逐条分类，不得批量标 ignored」"
+        given: "本 change 的 `audit/except-points.yaml` 中新增的 11 条"
+        when: "逐条读取 `justification` 字段"
+        then: "每条的 `justification` SHALL 非空且长度 > 10 字符"
+        and:
+          - "每条的 `classification` SHALL ∈ {`合理容错`, `意外吞错`}"
+          - "SHALL NOT 出现 11 条共用同一段 `justification` 文本的情况"
+
+      - id: SC-008
+        confidence: high
+        evidence: "observed_at=2026-12-02T06:02:00+00:00 source=既有 fail-loud 设计（`tools/audit_silent_except.py:83` 注释「表缺失/不可解析 = 判红，绝不允许默过」）"
+        given: "本 change 目录下的 `audit/except-points.yaml` 不存在"
+        when: "执行 `python tools/audit_silent_except.py --check`"
+        then: "哨兵 SHALL 返回未通过（`ok=False`），提示审计表缺失"
+        and:
+          - "SHALL NOT 因本 change 修改正则而弱化该 fail-loud 行为"

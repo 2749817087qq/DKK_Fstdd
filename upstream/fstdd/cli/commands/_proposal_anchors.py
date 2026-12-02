@@ -7,7 +7,7 @@
 `capabilities` / `impact` 恒为空，capability 条目泄漏进 `what_changes`。
 
 本模块把锚点收口为唯一来源：渲染器与解析器都从这里取，任一侧改锚点必然同时生效。
-对照声明形态 = `.fstdd/templates/proposal.md`（14 段模板）。
+对照声明形态 = `.fstdd/templates/proposal.md`（15 段模板，2026-12-02 起；此前为 14 段口径）。
 """
 
 __all__ = [
@@ -20,6 +20,12 @@ __all__ = [
     "H2_RISK_AREAS",
     "H2_NON_GOALS",
     "H2_SUCCESS_CRITERIA",
+    "H2_SCOPE",
+    "H2_ANTI_GOALS",
+    "H2_ALTERNATIVES",
+    "H2_CRITICAL",
+    "H2_RISK_ASSESSMENT",
+    "H2_ANCHORING",
     "H3_NEW_CAPABILITIES",
     "H3_MODIFIED_CAPABILITIES",
     "CAPABILITY_H3_ANCHORS",
@@ -36,6 +42,13 @@ H2_STAKEHOLDERS = "Stakeholders"
 H2_RISK_AREAS = "Risk Areas"
 H2_NON_GOALS = "NonGoals"
 H2_SUCCESS_CRITERIA = "Success Criteria"
+# 2026-12-02-check-tooling-accuracy：三方对齐新增 6 锚点（渲染器 / 解析器共用）
+H2_SCOPE = "Scope"
+H2_ANTI_GOALS = "Anti-Goals"
+H2_ALTERNATIVES = "Alternatives"
+H2_CRITICAL = "Critical"
+H2_RISK_ASSESSMENT = "Risk Assessment"
+H2_ANCHORING = "Anchoring"
 
 # ---- capabilities 子段（h3）----
 H3_NEW_CAPABILITIES = "New Capabilities"

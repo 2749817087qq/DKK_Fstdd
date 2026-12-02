@@ -1,0 +1,13 @@
+designs: {}
+proposals:
+  2026-12-02-check-tooling-accuracy: proposals/2026-12-02-check-tooling-accuracy.yaml
+specs:
+  agent:
+    2026-12-02-check-tooling-accuracy: specs/agent/2026-12-02-check-tooling-accuracy.yaml
+  code:
+    ci-and-count-per-scenario: specs/code/ci-and-count-per-scenario.yaml
+    ci-redgreen-scope-narrowing: specs/code/ci-redgreen-scope-narrowing.yaml
+    experience-global-dir-env: specs/code/experience-global-dir-env.yaml
+    proposal-tri-source-alignment: specs/code/proposal-tri-source-alignment.yaml
+    silent-except-audit-coverage: specs/code/silent-except-audit-coverage.yaml
+version: '2.9'

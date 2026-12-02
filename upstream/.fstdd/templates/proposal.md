@@ -80,6 +80,26 @@
 - **reference_changes**：<L3 时引用的已有 Change ID，逗号分隔>
 - **anchor_implementations**：<L4 时附参考代码路径，逗号分隔>
 
+## Scope
+
+<!-- STDD-MARKER: scope — 范围锁（anti-drift-gates）：本 change 允许改动的路径 -->
+
+**允许改动（paths）**：
+- <目录以 / 结尾；其余按 fnmatch glob；不写宽前缀>
+
+**豁免申报（exempt）**：
+- <会出现在 diff 里但不属本 change 的路径>
+
+## Anti-Goals
+
+<!-- STDD-MARKER: anti_goals — 哪怕技术上能做到，做了就算本 change 失败的行为 -->
+- <反目标项 1>
+
+## Alternatives
+
+<!-- STDD-MARKER: alternatives_considered — 曾认真考虑过的替代方案及排除原因 -->
+- <方案>（权衡：<主要代价/收益>） —— 排除原因：<为什么不做>
+
 ## Success Criteria
 
 <!-- STDD-MARKER: success_criteria — 可验证的完成条件 -->

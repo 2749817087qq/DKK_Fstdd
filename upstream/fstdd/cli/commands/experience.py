@@ -216,9 +216,27 @@ def _get_experiences_dir(project_root: Path) -> Path:
 def _get_global_experiences_dir(project_root: Path) -> Path:
     """全局经验库目录（坑① 修复：跨项目可见）。
 
-    优先级：`config.d` 的 `experience.global_dir` > 默认 `~/.fstdd/experiences`。
+    优先级：env `FSTDD_GLOBAL_EXPERIENCES_DIR` > `config.d` 的
+    `experience.global_dir` > 默认 `~/.fstdd/experiences`。
+    env 只在显式设置（非空非纯空白）时生效 —— 空串/空白视同未设，走原路径。
     相对路径按 **project_root** 解析（而非 cwd）—— 测试与自包含部署常把它指到仓内。
+    `~` 走 expanduser()，与 config 分支同一口径。
+
+    实现委托 `_get_global_experiences_dir_with_source`（单一事实源，勿复制分支逻辑）。
     """
+    return _get_global_experiences_dir_with_source(project_root)[0]
+
+
+def _get_global_experiences_dir_with_source(project_root: Path) -> tuple[Path, str]:
+    """同 `_get_global_experiences_dir`，但返回 (路径, 来源标签)。
+
+    来源标签 ∈ {`环境变量`, `config`, `默认`}，供 `experience list` 回显 ——
+    落点不可见曾让测试隔离失效难以察觉（SC-006）。
+    """
+    env = os.environ.get("FSTDD_GLOBAL_EXPERIENCES_DIR", "").strip()
+    if env:
+        p = Path(env).expanduser()
+        return (p if p.is_absolute() else project_root / p), "环境变量"
     from ..utils import read_config
     try:
         config = read_config(project_root) or {}
@@ -227,8 +245,8 @@ def _get_global_experiences_dir(project_root: Path) -> Path:
     raw = (config.get("experience", {}) or {}).get("global_dir")
     if raw:
         p = Path(str(raw)).expanduser()
-        return p if p.is_absolute() else project_root / p
-    return Path.home() / ".fstdd" / "experiences"
+        return (p if p.is_absolute() else project_root / p), "config"
+    return (Path.home() / ".fstdd" / "experiences"), "默认"
 
 
 def _experience_dirs(project_root: Path) -> list[Path]:
@@ -579,7 +597,8 @@ def _format_table(experiences: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _cmd_list(args: argparse.Namespace, exp_dir: Path, extra_dirs=None) -> None:
+def _cmd_list(args: argparse.Namespace, exp_dir: Path, extra_dirs=None,
+              project_root: Path | None = None) -> None:
     dirs = [exp_dir] + [d for d in (extra_dirs or []) if d != exp_dir]
     index = _merged_index(dirs)
     show_all = getattr(args, "all", False)
@@ -624,6 +643,15 @@ def _cmd_list(args: argparse.Namespace, exp_dir: Path, extra_dirs=None) -> None:
         print(yaml.dump(experiences, allow_unicode=True, default_flow_style=False))
     else:
         print()
+        # 全局库落点回显（SC-006）：来源标签与实际生效分支一致，三者互斥。
+        # project_root 未提供（旧调用方）时不回显 —— 落点解析需要项目根。
+        if project_root is not None:
+            try:
+                _gdir, _gsrc = _get_global_experiences_dir_with_source(project_root)
+            except Exception:  # noqa: BLE001 —— 回显失败不拖垮 list 本体
+                _gdir, _gsrc = None, ""
+            if _gdir is not None:
+                print(f"  全局经验库: {_gdir}（来源: {_gsrc}）")
         print(f"  经验库 ({len(experiences)}/{index.get('total', 0)} 条):")
         print(_format_table(experiences))
         print()
@@ -1872,7 +1900,7 @@ def cmd_experience(args: argparse.Namespace) -> None:
     dirs = _experience_dirs(project_root)
 
     if subcommand == "list":
-        _cmd_list(args, dirs[0], extra_dirs=dirs[1:])
+        _cmd_list(args, dirs[0], extra_dirs=dirs[1:], project_root=project_root)
     elif subcommand == "add":
         if getattr(args, "project_local", False):
             _cmd_add(args, dirs[-1], project_root, other_dirs=[dirs[0]])

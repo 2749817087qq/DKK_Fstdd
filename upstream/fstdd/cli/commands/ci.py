@@ -395,9 +395,57 @@ def check_shall_keyword(change_dir: Path, _project_root: Path) -> tuple[str, str
     return ("PASS", "(f) 所有 THEN 含 SHALL")
 
 
+# ── (g) scenario 分块（2026-12-02-check-tooling-accuracy / C1）──────
+# 判据粒度从「整份 spec 文件」收敛到「单个 scenario」：docstring 一直承诺 per scenario，
+# 实现却是全文 findall ⇒ 多 scenario 的正常 spec 必然误报（实测 7 scenario / 9 个 AND
+# 被报成「AND 数量 9」）。容忍 2~4 级标题 + 中英两种写法 + 全/半角冒号。
+_SCENARIO_HEADING = re.compile(r"^#{2,4}\s*(?:Scenario|场景)\s*[:：]?\s*(\S*)", re.MULTILINE)
+# 围栏边界（``` 或 ~~~）；只用来切换 in_fence 状态，不解析语言标记
+_FENCE_LINE = re.compile(r"^\s*(?:```|~~~)")
+
+
+def _strip_code_fences(content: str) -> str:
+    """把围栏代码块内的行替换为空行（保留行数，不破坏行号语义）。
+
+    为什么要剥：spec / test-plan 里常用围栏示例展示 scenario 写法，不剥会把
+    示例当成真实 scenario 分块（本仓 test-plan 的「详细测试案例」段就有这种示例）。
+    """
+    out: list[str] = []
+    in_fence = False
+    for line in content.splitlines():
+        if _FENCE_LINE.match(line):
+            in_fence = not in_fence
+            out.append("")
+            continue
+        out.append("" if in_fence else line)
+    return "\n".join(out)
+
+
+def _split_scenarios(content: str) -> list[tuple[str, str]]:
+    """按 scenario 标题切块，返回 `[(id, body)]`；切不出块返回 `[]`。
+
+    ID 缺省时用 `#<序号>` 占位，保证点名消息里始终有个可定位的标识。
+    """
+    text = _strip_code_fences(content)
+    marks = list(_SCENARIO_HEADING.finditer(text))
+    if not marks:
+        return []
+    blocks: list[tuple[str, str]] = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        sid = (m.group(1) or "").strip() or ("#%d" % (i + 1))
+        blocks.append((sid, text[m.start():end]))
+    return blocks
+
+
 @_register_check
 def check_and_count(change_dir: Path, _project_root: Path) -> tuple[str, str]:
-    """(g) Check AND count per scenario."""
+    """(g) Check AND count per scenario.
+
+    2026-12-02（C1）：逐 scenario 块计数，任一 block > 5 才 WARN 并点名；
+    切不出任何 scenario 块时**降级为整份计数**并回显原因（与改动前行为一致，
+    保证早期无 scenario 标题的 spec 不被误伤）。
+    """
     specs_dir = change_dir / "specs"
     if not specs_dir.exists():
         return ("SKIP", "(g) specs 目录不存在")
@@ -407,9 +455,17 @@ def check_and_count(change_dir: Path, _project_root: Path) -> tuple[str, str]:
     issues = []
     for sf in spec_files:
         content = sf.read_text(encoding="utf-8")
-        and_count = len(re.findall(r"\*\*AND\*\*", content))
-        if and_count > 5:
-            issues.append(f"{sf.name}: AND 数量 {and_count}")
+        blocks = _split_scenarios(content)
+        if not blocks:
+            total = len(re.findall(r"\*\*AND\*\*", content))
+            if total > 5:
+                issues.append(
+                    f"{sf.name}: AND 数量 {total}（无 scenario 标题，降级整份计数）")
+            continue
+        for sid, body in blocks:
+            n = len(re.findall(r"\*\*AND\*\*", body))
+            if n > 5:
+                issues.append(f"{sf.name}:{sid} AND 数量 {n}")
     if issues:
         return ("WARN", f"(g) AND 超限: {', '.join(issues)}")
     return ("PASS", "(g) AND 数量正常")
@@ -1007,6 +1063,11 @@ def check_regression_red_green(change_dir: Path, project_root: Path) -> tuple[st
     - 相位不是 build/deliver ⇒ SKIP
     - test-plan 无该段（老模板）⇒ SKIP（**不 WARN**，否则 42 份存量 test-plan 全炸）
     - 改动文件取不到（无 baseline / git 不可用）⇒ SKIP（防假信号）
+
+    scope 收窄（与 (b) 同一事实源）：change 已声明 scope.paths 时只对范围内
+    测试文件要求红-绿证据（scope.exempt 先扣除）；未声明 ⇒ 原样全量（老行为）；
+    过滤后为空 ⇒ 降级全量（pattern 全非法 / 无命中的防假信号，同时兼容
+    无尾斜杠目录前缀写法 —— TC-RGS-006）。
     """
     state = _load_change_state(change_dir)
     phase = state.get("current_phase")
@@ -1029,7 +1090,26 @@ def check_regression_red_green(change_dir: Path, project_root: Path) -> tuple[st
     if reason:
         return ("SKIP", f"(q) 无法获取改动文件：{reason}")
 
-    changed_tests = sorted({p for _st, p in files if _is_test_file(p)})
+    # scope 收窄（TC-RGS-001~006）：与 (b) check_scope_creep 同一事实源
+    # （guard._load_change_scope / _load_change_exempt / _is_in_change_scope），
+    # 不另立判定口径。清洗复用 _sanitize_scope_patterns（输入层拒绝 `..`）。
+    from .guard import _is_in_change_scope, _load_change_exempt, _load_change_scope
+
+    all_tests = sorted({p for _st, p in files if _is_test_file(p)})
+    raw_patterns = _load_change_scope(change_dir)
+    changed_tests = all_tests
+    if raw_patterns:
+        patterns, dropped = _sanitize_scope_patterns(raw_patterns)
+        if patterns:
+            exempt_raw = _load_change_exempt(change_dir)
+            exempt, _exempt_dropped = _sanitize_scope_patterns(exempt_raw)
+            scoped = [
+                p for p in all_tests
+                if _is_in_change_scope(project_root, p, patterns)
+                and not _is_in_change_scope(project_root, p, exempt)
+            ]
+            if scoped:
+                changed_tests = scoped  # 过滤后为空 ⇒ 降级全量（防假信号）
     if not changed_tests:
         return ("PASS", "(q) 本 change 无测试文件改动，无需红-绿证据")
 

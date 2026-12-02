@@ -6,6 +6,16 @@ import yaml
 from pathlib import Path
 
 
+# conftest autouse 把全局库 env 指到 pytest 临时树（TC-EGE-005 隔离）；本文件
+# 全部用例走 config 钉库语义（_setup_experiences_dir 写 experience.global_dir），
+# env 优先级更高会压过 config ⇒ 在此删掉 env 恢复 config 语义
+# （SC-005 AND：既有显式 global_dir 用法保持有效）。参数依赖保证 conftest
+# 隔离 fixture 先跑。
+@pytest.fixture(autouse=True)
+def _config_pinned_global_dir(_isolate_global_experiences_dir, monkeypatch):
+    monkeypatch.delenv("FSTDD_GLOBAL_EXPERIENCES_DIR", raising=False)
+
+
 def _make_args(subcommand, **kwargs):
     """Helper to build argparse.Namespace for experience commands."""
     ns = argparse.Namespace(

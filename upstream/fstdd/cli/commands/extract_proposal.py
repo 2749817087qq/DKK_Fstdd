@@ -17,6 +17,12 @@ from ._proposal_anchors import (
     H2_RISK_AREAS,
     H2_NON_GOALS,
     H2_SUCCESS_CRITERIA,
+    H2_SCOPE,
+    H2_ANTI_GOALS,
+    H2_ALTERNATIVES,
+    H2_CRITICAL,
+    H2_RISK_ASSESSMENT,
+    H2_ANCHORING,
     H3_NEW_CAPABILITIES,
     H3_MODIFIED_CAPABILITIES,
     CAPABILITY_H3_ANCHORS,
@@ -143,6 +149,22 @@ def _parse_risk_areas(content: str) -> list[dict]:
     return result
 
 
+def _parse_scope(content: str) -> list[str]:
+    """Parse `## Scope` 段（渲染形态：两组加粗标签 + bullet 路径）。
+
+    兼容旧 proposal（无此段）⇒ 空列表（SC-005 向后兼容）。
+    """
+    items = _parse_section(content, H2_SCOPE)
+    # 剔除组标签行（加粗形态「**允许改动（paths）**：」不会被 bullet 正则捕获，
+    # 因为它不以 `-` 开头 —— 这里只防御 `*` 加粗混淆形态）
+    return [i for i in items if not i.startswith("**")]
+
+
+def _parse_alternatives(content: str) -> list[str]:
+    """Parse `## Alternatives` 段为字符串列表（与 yaml 的 dict 列表「内容等价」）。"""
+    return _parse_section(content, H2_ALTERNATIVES)
+
+
 def cmd_extract_proposal(args: argparse.Namespace) -> None:
     from ..finder import find_change_dir
     from ..utils import get_logger
@@ -180,6 +202,14 @@ def cmd_extract_proposal(args: argparse.Namespace) -> None:
         "stakeholders": _parse_section(content, H2_STAKEHOLDERS),
         "risk_areas": _parse_risk_areas(content),
         "non_goals": _parse_section(content, H2_NON_GOALS),
+        # 2026-12-02-check-tooling-accuracy：新增 6 键（与渲染器同一锚点源，
+        # 旧 proposal 无这些 h2 ⇒ 全部回读空列表，向后兼容 SC-005）
+        "critical": _parse_section(content, H2_CRITICAL),
+        "risk_assessment": _parse_section(content, H2_RISK_ASSESSMENT),
+        "anchoring": _parse_section(content, H2_ANCHORING),
+        "scope": _parse_scope(content),
+        "anti_goals": _parse_section(content, H2_ANTI_GOALS),
+        "alternatives_considered": _parse_alternatives(content),
     }
 
     fmt = getattr(args, "format", "json") or "json"

@@ -6,6 +6,13 @@ import pytest
 from pathlib import Path
 
 
+# conftest autouse 隔离（TC-EGE-005）会把全局库 env 指到 pytest 临时树；本文件
+# B4 用例走 config 钉库语义（_pin_global_experiences 写 global_dir）⇒ 删 env
+@pytest.fixture(autouse=True)
+def _config_pinned_global_dir(_isolate_global_experiences_dir, monkeypatch):
+    monkeypatch.delenv("FSTDD_GLOBAL_EXPERIENCES_DIR", raising=False)
+
+
 # ── B4: experience.py ──
 
 def _pin_global_experiences(tmp_path: Path) -> None:
