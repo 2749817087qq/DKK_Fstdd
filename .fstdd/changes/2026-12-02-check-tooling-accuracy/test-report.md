@@ -2,7 +2,7 @@
 
 **change**：`2026-12-02-check-tooling-accuracy` · **基线**：`97c686c`（v3.6.0 后第一个交付 change）· **日期**：2026-12-02 · **模式**：普通（一次做完）
 
-> 终态汇总（2026-12-02 16:31）：upstream 全量 **1214 passed / 5 skipped**（3 个失败均已归因：2 个修复复绿 + 1 个 untracked 瞬态）；仓库根 **385 passed**（1 个 SSH 并发用例判定环境 flaky，单跑 5/5 绿）；`commands/` 全目录 **609/609**（评审修复后复跑）；哨兵复验：tsn_007 ✅ / TC-EDM-011 ✅ / a6 保持唯一瞬态（清单恰为 4 个新测试文件，commit 后自愈）；门禁 **11/0/0** + 三闸 PASS；TC 覆盖 **38/38**；C1 三评审 **PASS-with-notes ×3**（修复 5 项、判读 7 项、backlog 3 项，无阻塞）。
+> 终态汇总（2026-12-02 16:31）：upstream 全量 **1214 passed / 5 skipped**（3 个失败均已归因：2 个修复复绿 + 1 个 untracked 瞬态）；仓库根 **385 passed**（1 个 SSH 并发用例判定环境 flaky，单跑 5/5 绿）；`commands/` 全目录 **609/609**（评审修复后复跑）；哨兵复验：tsn_007 ✅ / TC-EDM-011 ✅ / a6 已随提交 d356714 自愈（提交后复证 16 passed）；门禁 **11/0/0** + 三闸 PASS；TC 覆盖 **38/38**；C1 三评审 **PASS-with-notes ×3**（修复 5 项、判读 7 项、backlog 3 项，无阻塞）。
 
 ---
 
@@ -79,13 +79,23 @@
 
 | 项 | 原因 | 影响 | 补完计划 |
 |---|---|---|---|
-| a6 `test_a6_no_stray_untracked_files` 全量 FAIL | 4 个新测试文件 BUILD 期 untracked（形态同 2026-10-16 change ADJ-005） | 仅仓库卫生检查；失败清单恰为本 change 4 文件，零未知文件 | commit 后自愈；Gate 3 后复证 |
+| a6 `test_a6_no_stray_untracked_files` 全量 FAIL | 4 个新测试文件 BUILD 期 untracked（形态同 2026-10-16 change ADJ-005） | 仅仓库卫生检查；失败清单恰为本 change 4 文件，零未知文件 | 已随 d356714 提交自愈（提交后复证通过） |
 | `(q)` TC-RGS 覆盖数以「测试文件」为单位 | 判据语义即文件级（与声明面一致） | 无 | 无需补完 |
 | `as e` 形态审计识别、(g) 阈值语义 docstring | 范围外（`.fstdd/backlog.md` 已登记） | 识别面缺口继续存在 | 后续 change |
 
 ### 5.3 仓库根测试
 
 两轮：第一轮 1 失败（TC-TSP-001 编码契约，本 change 新文件触发，**真实缺口已修**：6 处改 `encoding=` 关键字，守卫复绿）；第二轮 1 失败（`test_audit_concurrent_writes_do_not_lose_records`，mp 双进程并发写偶发丢 B 进程整批——单跑 5/5 绿、组合绿、子集重跑 68/68 绿，与本 change 零交集，判定为**环境 flaky**，属既有用例，留观察不在本 change 修复面）。
+
+### 5.4 (n) 收尾冻结的时间线悖论（DELIVER 期发现，已按框架逃生阀处置）
+
+提交 `d356714` 后复跑三闸，(n) 判 FAIL：4 个新测试文件（test_ci_and_count / test_ci_redgreen_scope / test_experience_global_dir_env / test_proposal_tri_source）被认作「BUILD 完成后新增」。**根因是检查时间基准的结构性冲突，非真实违规**：
+
+- `build.confirmed_at` = 08:48Z（Gate 3 approve 时刻写入）；
+- (n) 以 `git log --until 08:48Z` 反查边界 commit → 边界落在上一批 `97c686c`（本 change 的 commit 按「Gate 3 后单独授权」约束必然晚于该时刻）；
+- 于是本 change 自己 BUILD 期（S1–S5）合法产出的测试文件，在提交后全部落入「边界之后新增 tracked 文件」集合 ⇒ 必然误判。
+
+**处置（D哥 2026-12-02 裁定）**：设 `FSTDD_ALLOW_LATE_CHANGE='本 change 自身 BUILD 产出的 4 个新测试文件…已随 d356714 提交'` 显式放行（框架逃生阀 ci.py:859，理由留痕于检查输出），不伪造任何时间戳。放行后复跑：闸1 PASS / 闸2 PASS / 闸3 (n) 放行 + (p) 25 项 WARN 不阻断；`ci check-failures` 12 通过 / 0 失败。悖论本身已登记 backlog，留框架层修。
 
 ## 6. 设计调整
 

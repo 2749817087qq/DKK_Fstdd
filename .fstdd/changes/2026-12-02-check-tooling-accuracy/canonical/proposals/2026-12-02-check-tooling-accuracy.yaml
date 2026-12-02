@@ -185,6 +185,12 @@ scope:
     - ".fstdd/templates/proposal.md"               # C5（md 模板补 3 段 → 15 段）
     - "upstream/.fstdd/templates/proposal.md"      # C5（安装源副本，逐字节同步）
     - ".fstdd/backlog.md"                          # 收口时勾掉条目
+  exempt:
+    # DELIVER 期标准产物（skill `fstdd-deliver` Step 2 明文要求的 canon merge 输出
+    # 与 Step 1 归档前的 change 记录），非范围蔓延 —— 上一批 97c686c 同形态入库
+    # canonical/ 15 文件。声明面起草时只覆盖了 BUILD 面，此处补 DELIVER 面豁免。
+    - "canonical/"
+    - ".fstdd/changes/"
 
 constraints:
   - "阈值不变：(g) 的 5 个 AND 上限、(q) 的三级降级、审计器的 15 条脱敏规则均保持原值"
