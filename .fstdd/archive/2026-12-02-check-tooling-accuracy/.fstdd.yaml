@@ -44,7 +44,7 @@ phases:
         verified_at: '2026-12-02T07:13:00+00:00'
     status: completed
   deliver:
-    status: in_progress
+    status: completed
   spec:
     confirmed_actor: ai
     confirmed_at: '2026-12-02T05:56:13+00:00'
@@ -63,7 +63,7 @@ phases:
       实读仅 config 分支；[D] 5 项同属「判据与声明不符」⇒ 同批修；D哥 于 Gate 1 确认「全过（含 C5）」'
     status: completed
 score_confidence: null
-status: active
+status: archived
 task_type: code
 traceability:
   spec_scenarios: 0
