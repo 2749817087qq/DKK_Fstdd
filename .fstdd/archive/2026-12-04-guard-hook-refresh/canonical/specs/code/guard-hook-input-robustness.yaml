@@ -1,0 +1,78 @@
+meta:
+  capability: "guard-hook-input-robustness"
+  change_id: "2026-12-04-guard-hook-refresh"
+  created: "2026-12-04T01:50:00+08:00"
+  confidence: high
+
+requirements:
+  - id: "REQ-GHR-001"
+    description: "guard hook 幂等判定须按值比对：存量 guard 项 command 与当前 _guard_cmd 不一致时替换，一致时不动"
+    confidence: high
+    scenarios:
+      - id: "SC-GHR-001"
+        confidence: high
+        evidence: "observed_at=2026-12-03T17:10:00Z source=@5245688 三路审计：guard.py:1143 子串判重使旧裸命令自锁；QA 内存实验 append SKIPPED"
+        given: "settings.local.json 的 hooks.PreToolUse 含一条旧裸命令 `stdd guard check --platform claude-code --hook-stdin`"
+        when: "调用 _write_guard_settings(path, _guard_cmd) 其中 _guard_cmd 为当前 venv python.exe + bin/fstdd 绝对路径"
+        then: "该 guard 项的 command SHALL 被替换为 _guard_cmd"
+        and:
+          - "PreToolUse 数组长度 SHALL 保持 1（不 append 第二项）"
+          - "其余字段（matcher/hooks[].type）SHALL 保持原样"
+
+      - id: "SC-GHR-002"
+        confidence: high
+        evidence: "SC-2：已是新命令时幂等保持"
+        given: "settings.local.json 的 guard 项 command 已等于 _guard_cmd"
+        when: "再次调用 _write_guard_settings"
+        then: "文件内容 SHALL 逐字节不变（mtime 之外的修改为零）"
+        and:
+          - "SHALL 不产生重复 guard 项"
+
+      - id: "SC-GHR-003"
+        confidence: high
+        evidence: "SC-3：自定义 hook 不误伤"
+        given: "settings.local.json 的 PreToolUse 含两条：一条 guard 项 + 一条用户自定义 matcher=Edit|Write 但 command 不含 `guard check` 的项"
+        when: "调用 _write_guard_settings"
+        then: "仅 guard 项被 upsert，自定义项 SHALL 原样保留"
+        and:
+          - "PreToolUse 数组顺序 SHALL 保持稳定"
+
+  - id: "REQ-GHR-002"
+    description: "upgrade 升版流程须显式调用 guard 重配，失败时可见且非 0 退出"
+    confidence: high
+    scenarios:
+      - id: "SC-GHR-004"
+        confidence: high
+        evidence: "SC-4：upgrade 重配失败不吞错"
+        given: "upgrade 流程执行到 guard 重配步骤，且 guard 重配因路径不可写而失败"
+        when: "运行 upgrade 命令"
+        then: "upgrade SHALL 以非 0 退出码结束"
+        and:
+          - "失败原因 SHALL 出现在输出中（不静默吞错）"
+          - "SHALL 不报告升级成功"
+
+      - id: "SC-GHR-005"
+        confidence: high
+        evidence: "design.md Decision 2：升版闭环"
+        given: "upgrade 正常执行且 guard 重配成功"
+        when: "运行 upgrade 命令"
+        then: ".claude/ 与 .codebuddy/ 两份 settings.local.json 的 guard command SHALL 均为当前 venv + bin/fstdd 绝对路径"
+
+  - id: "REQ-GHR-003"
+    description: "实现完成后全量回归与端到端验证须可证：测试全绿 + hook command 无旧路径字面"
+    confidence: medium
+    scenarios:
+      - id: "SC-GHR-006"
+        confidence: medium
+        evidence: "SC-6：全量质量检查"
+        given: "三个切片实现完成、10 个新增测试通过"
+        when: "运行 upstream/tests/ 全量与仓库根 tests/ 回归"
+        then: "全部测试 SHALL 通过（无真失败，flaky 须单跑复证并标注）"
+      - id: "SC-GHR-007"
+        confidence: medium
+        evidence: "SC-7：端到端 grep；QA 更正版要求在分发仓库工作副本执行"
+        given: "在分发仓库工作副本执行 guard init 后"
+        when: "grep settings.local.json 中的 guard check 命令"
+        then: "command SHALL 以当前 venv python.exe + bin/fstdd 绝对路径开头"
+        and:
+          - "SHALL 不含 stdd / anaconda / tmp-fstdd-gh 旧字面"

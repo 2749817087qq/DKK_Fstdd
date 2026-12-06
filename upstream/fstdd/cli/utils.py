@@ -389,3 +389,18 @@ def try_version_check(project_root: Path) -> None:
                   "或 'fstdd upgrade --lock' 锁定版本")
     except Exception:
         pass  # Never block execution
+
+
+def _validate_python_path(python_path: str | None) -> str:
+    """校验 FSTDD_PY 显式解释器路径（change 2026-12-04-guard-hook-refresh）。
+
+    - 未设（None/空串）→ 回落 sys.executable（兼容既有调用方）
+    - 设值但路径不存在 → 抛 ValueError（安装器据此非 0 退出，不静默回落）
+    """
+    import sys as _sys
+    if not python_path:
+        return _sys.executable
+    p = Path(python_path)
+    if not p.is_file():
+        raise ValueError(f"FSTDD_PY 指向的解释器不存在: {python_path}")
+    return str(p)

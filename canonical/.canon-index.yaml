@@ -29,6 +29,7 @@ proposals:
   2026-12-01-proposal-testplan-template-enhance: proposals/2026-12-01-proposal-testplan-template-enhance.yaml
   2026-12-01-spike-channel: proposals/2026-12-01-spike-channel.yaml
   2026-12-02-check-tooling-accuracy: proposals/2026-12-02-check-tooling-accuracy.yaml
+  2026-12-04-guard-hook-refresh: proposals/2026-12-04-guard-hook-refresh.yaml
 specs:
   agent:
     2026-09-19-notices-authenticity-gate: specs/agent/2026-09-19-notices-authenticity-gate.yaml
@@ -55,6 +56,7 @@ specs:
     2026-12-01-proposal-testplan-template-enhance: specs/agent/2026-12-01-proposal-testplan-template-enhance.yaml
     2026-12-01-spike-channel: specs/agent/2026-12-01-spike-channel.yaml
     2026-12-02-check-tooling-accuracy: specs/agent/2026-12-02-check-tooling-accuracy.yaml
+    2026-12-04-guard-hook-refresh: specs/agent/2026-12-04-guard-hook-refresh.yaml
     inbox-api-only-write: specs/agent/inbox-api-only-write.yaml
     inbox-deploy: specs/agent/inbox-deploy.yaml
   code:
@@ -89,8 +91,10 @@ specs:
     experience-io-contract: specs/code/experience-io-contract.yaml
     experience-type-debugging: specs/code/experience-type-debugging.yaml
     gate 自动反漂移回显: specs/code/gate 自动反漂移回显.yaml
+    guard-hook-input-robustness: specs/code/guard-hook-input-robustness.yaml
     inbox-api-only-write: specs/code/inbox-api-only-write.yaml
     inbox-deploy: specs/code/inbox-deploy.yaml
+    install-source-single: specs/code/install-source-single.yaml
     notice-authenticity-verification: specs/code/notice-authenticity-verification.yaml
     notice-execution-pipeline: specs/code/notice-execution-pipeline.yaml
     phase advance 自动反漂移回显: specs/code/phase advance 自动反漂移回显.yaml

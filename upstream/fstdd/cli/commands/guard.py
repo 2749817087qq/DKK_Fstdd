@@ -1140,13 +1140,40 @@ def _write_guard_settings(settings_file: Path, guard_cmd: str) -> None:
 
     settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
 
-    if not any(
-        "guard check" in str(h.get("hooks", [])) for h in settings["hooks"]["PreToolUse"]
-    ):
-        settings["hooks"]["PreToolUse"].append({
+    # upsert（change 2026-12-04-guard-hook-refresh）：
+    # 旧实现只查「guard check」子串是否存在即跳过 —— 存量裸命令 `stdd guard check`
+    # 天然命中，导致新版绝对路径命令永不写入（假升级）。
+    # 现按 command 子串定位 guard 项，值不一致即替换，其余 hook 项与顺序原样保留。
+    hooks = settings["hooks"]["PreToolUse"]
+    # C1 代码评审（2026-12-04）修正：判据以「command 含 guard check」为主，
+    # matcher 仅辅助 —— 存量裸命令项可能无 matcher 字段，强制要求 Edit|Write
+    # 会漏判、append 第二项，旧命令仍执行 = 假升级未闭环。
+    guard_idx = next(
+        (
+            i for i, h in enumerate(hooks)
+            if "guard check" in str(h.get("hooks", []))
+        ),
+        None,
+    )
+    if guard_idx is None:
+        hooks.append({
             "matcher": "Edit|Write",
             "hooks": [{"type": "command", "command": guard_cmd}],
         })
+    else:
+        guard_hooks = hooks[guard_idx].get("hooks", [])
+        if not isinstance(guard_hooks, list):  # 防御：畸形 hook 项不阻断升级
+            guard_hooks = []
+            hooks[guard_idx]["hooks"] = guard_hooks
+        existing = next(
+            (h for h in guard_hooks if isinstance(h, dict) and "guard check" in str(h.get("command", ""))),
+            None,
+        )
+        if existing is None or existing.get("command") != guard_cmd:
+            if existing is not None:
+                existing["command"] = guard_cmd
+            else:
+                guard_hooks[:] = [{"type": "command", "command": guard_cmd}]
 
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(

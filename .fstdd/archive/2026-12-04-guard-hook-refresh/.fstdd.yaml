@@ -1,0 +1,72 @@
+baseline:
+  at: '2026-12-03T17:48:16+00:00'
+  base_git_sha: 5245688009f2593aad141ade6ad6214a4c904b72
+  clock_source: system
+  established_by: gate1
+  node_id: DESKTOP-TBJSBQ5
+change_id: 2026-12-04-guard-hook-refresh
+complexity_score: null
+current_phase: deliver
+design_adjustments:
+  count: 3
+  note: ADJ-001 校验函数双份（自包含约束）/ ADJ-002 测试集中单文件 / ADJ-003 审计活表全量重建；详见 design-adjustments.md
+last_modified: '2026-12-04T09:05:38+00:00'
+long_range:
+  enabled: true
+  mode: full_auto
+  pre_auth_completed: true
+  pre_auth_timestamp: '2026-12-03T17:54:30Z'
+  scope: 用户 2026-12-04 01:54 选择全自动长程；Gate 3 仍强制等待确认
+mode: standard
+phases:
+  build:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-04T09:05:23+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: 用户确认原文：'确认 Gate 3'（2026-12-04 17:03 对话确认；BUILD 产出已展示：3/3 切片、10/10
+      新测试、审计 13/13、最终全量 1232P/2 已归因环境失败、23 类失败模式、C1 评审处置）[F:pytest] junit 一手：10/10
+      + 13/13 + 392/0/0/6；[F:ci] check-failures EXIT 0 / 三闸闸1闸2 PASS；[F:review] C1
+      三代理评审已处置；[D] 用户确认即授权进入 DELIVER
+    slices_completed:
+      '1':
+        new_tests: 3
+        status: done
+        tc_coverage: 3/3
+        verified_at: '2026-12-03T18:16:00Z'
+      '2':
+        new_tests: 2
+        status: done
+        tc_coverage: 2/2
+        verified_at: '2026-12-03T18:20:00Z'
+      '3':
+        new_tests: 3
+        status: done
+        tc_coverage: 3/3
+        verified_at: '2026-12-03T18:24:00Z'
+    status: completed
+  deliver:
+    status: completed
+  spec:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-03T17:54:35+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: 用户确认原文：'确认 Gate 2'（2026-12-04 01:54 对话确认；SPEC 产出已展示：3 REQ
+      / 8 SC / 8 TC，design 3 决策，scope 8 paths + 4 exempt）[F:review] 三路审计取证已落盘；[F:ci]
+      check-failures (b) 范围锁 PASS；[D] 用户确认即授权进入 BUILD
+    status: completed
+  understand:
+    confirmed_actor: ai
+    confirmed_at: '2026-12-03T17:48:16+00:00'
+    confirmed_by: dialog
+    confirmed_evidence: 用户确认原文：'确认 Gate 1'（2026-12-04 01:47 对话确认；提案已展示，范围=guard.py/upgrade.py/install
+      脚本 3 项修正 + 7 SC + 3 exempt 预置）[F:review] 三路审计取证已完成并落盘 debug-init-template-stale-interpreter-2026-12-04.md；[F:git]
+      基线 5245688；[D] 用户确认即授权进入 SPEC
+    status: completed
+score_confidence: null
+status: archived
+task_type: code
+traceability:
+  spec_scenarios: 0
+  tc_cases: 0
+  test_functions: 0
+version: '3.0'

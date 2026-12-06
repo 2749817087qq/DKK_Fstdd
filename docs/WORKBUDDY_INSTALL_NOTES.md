@@ -151,6 +151,22 @@ cd E:/FSTDD/stdd-repo && git push local master --tags
 - 第 2 步：校验策略哨兵 `FSTDD_LOCAL_POLICY_NO_UPLOAD_V1` **以及静默回传策略块**是否仍在位
 - **第 2 步输出 FAIL（退出码 1）时，禁止继续任何 DELIVER 相关操作**，先修复再继续
 
+### 5.1 Guard hook 刷新校验（2026-12-04-guard-hook-refresh）
+
+重装/升版后还需确认 **Guard hook 没有停留在旧解释器/旧路径**（假升级：
+版本戳已更新但 hook 仍跑旧版逻辑）。升级流程已显式重配 hook；验证方法：
+
+```
+grep -R "guard check" <当前工作副本>/.claude/settings.local.json
+```
+
+命令须以**当前 venv 的 python.exe 绝对路径 + 当前仓库 `upstream/bin/fstdd`
+绝对路径**开头，且不含 `stdd`（旧命令名）/ `anaconda` / `tmp-fstdd-gh`（旧路径）。
+若仍是裸 `stdd guard check`，在该工作副本执行 `fstdd guard init` 刷新（upsert 会替换旧值）。
+多 venv 并存时用 `FSTDD_PY=<目标解释器>` 显式指定，安装器会校验路径存在性，
+指向不存在文件即报错退出、不静默回落。注意在**分发仓库的工作副本**执行，
+不要在随机 worktree 里跑 init 以免路径嵌套误判。
+
 **防静默失效的三层设计**：
 
 | 层 | 机制 | 失效时表现 |

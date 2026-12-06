@@ -1,0 +1,32 @@
+meta:
+  task_id: "guard-hook-refresh-verify"
+  change_id: "2026-12-04-guard-hook-refresh"
+  created: "2026-12-04T01:50:00+08:00"
+  task_type: code
+  system: "FSTDD CLI guard.py / upgrade.py / tools/install_workbuddy_skills.py"
+
+preconditions:
+  - "仓库 E:/FSTDD/stdd-repo 处于本 change 的 BUILD 相位"
+  - "pytest 可用（C:/Users/Administrator/.workbuddy-ai/binaries/python/envs/default/Scripts/python.exe）"
+  - "临时 settings.local.json 用 tmp_path 隔离，不碰用户真实 hook 配置"
+
+steps:
+  - action: "用 tmp_path 造含旧裸 `stdd guard check` 的 settings.local.json，调用 _write_guard_settings 写入新 _guard_cmd"
+    verify: "读回文件：command 等于新绝对路径；数组长度不变；matcher/type 原样（SC-GHR-001）"
+  - action: "对已含新命令的文件重复调用 _write_guard_settings"
+    verify: "文件内容逐字节不变（SC-GHR-002）"
+  - action: "混造一条自定义 hook 项后调用 upsert"
+    verify: "自定义项原样保留、顺序稳定（SC-GHR-003）"
+  - action: "注入 guard 重配失败（mock 路径不可写），运行 upgrade"
+    verify: "非 0 退出且失败原因可见、不报成功（SC-GHR-004）"
+  - action: "设 FSTDD_PY 为存在的临时解释器路径，运行安装器"
+    verify: "两源 SKILL.md 解释器路径均为该值（SC-ISS-001）"
+  - action: "设 FSTDD_PY 为不存在的路径，运行安装器"
+    verify: "非 0 退出 + 无任何 SKILL.md 写入（SC-ISS-002）"
+  - action: "端到端：在分发仓库工作副本执行 guard init，grep settings.local.json 的 guard check"
+    verify: "command 以新 venv python.exe + bin/fstdd 绝对路径开头，无 stdd/anaconda/tmp-fstdd-gh（SC-7）"
+
+expected_outcomes:
+  - "8 个 Scenario 全部有对应 pytest 用例且通过"
+  - "仓库根 tests/ 守卫全绿（文本 I/O 用 encoding= 关键字）"
+  - "端到端验证在分发仓库完成，不在随机 worktree（避免路径嵌套误判）"

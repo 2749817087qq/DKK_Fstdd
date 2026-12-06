@@ -96,7 +96,21 @@ def _vendored_kernel_version() -> str:
 
 REPO_VERSION = repo_stdd_version(REPO_ROOT)          # 发行版轴 R
 KERNEL_VERSION = _vendored_kernel_version()          # vendored 内核轴 K
-PY = os.environ.get("FSTDD_PY", sys.executable)
+def _validate_python_path(python_path: str | None) -> str:
+    """校验 FSTDD_PY 显式解释器（change 2026-12-04-guard-hook-refresh）。
+
+    脚本自包含：安装器独立于 CLI 包运行，故此处内联与 fstdd.cli.utils 同逻辑的校验，
+    避免引入包依赖（设计偏离已记入 design-adjustments）。
+    """
+    if not python_path:
+        return sys.executable
+    p = Path(python_path)
+    if not p.is_file():
+        raise ValueError(f"FSTDD_PY 指向的解释器不存在: {python_path}")
+    return str(p)
+
+
+PY = _validate_python_path(os.environ.get("FSTDD_PY"))
 
 # 本机工具脚本绝对路径：随仓库位置自动定位，避免重装命令指向已删除的旧目录
 TOOLS_DIR = Path(__file__).resolve().parent

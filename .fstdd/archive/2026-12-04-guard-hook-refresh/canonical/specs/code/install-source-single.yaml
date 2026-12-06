@@ -1,0 +1,35 @@
+meta:
+  capability: "install-source-single"
+  change_id: "2026-12-04-guard-hook-refresh"
+  created: "2026-12-04T01:50:00+08:00"
+  confidence: medium
+
+requirements:
+  - id: "REQ-ISS-001"
+    description: "安装器须尊重 FSTDD_PY 显式解释器：设值时两源 SKILL.md 写入同一路径；指向不存在文件须报错退出"
+    confidence: high
+    scenarios:
+      - id: "SC-ISS-001"
+        confidence: high
+        evidence: "SC-5：FSTDD_PY 两源一致"
+        given: "环境变量 FSTDD_PY=<显式 python.exe 绝对路径，文件存在>"
+        when: "运行 install_workbuddy_skills.py"
+        then: "~/.workbuddy-ai/skills/ 与 ~/.workbuddy/skills/ 两源 SKILL.md 的解释器路径 SHALL 均为该 FSTDD_PY 值"
+        and:
+          - "SHALL 不回落 sys.executable"
+
+      - id: "SC-ISS-002"
+        confidence: high
+        evidence: "design.md Decision 3 风险缓解：写前校验"
+        given: "环境变量 FSTDD_PY=<不存在的文件路径>"
+        when: "运行 install_workbuddy_skills.py"
+        then: "安装器 SHALL 以非 0 退出码结束并输出路径错误"
+        and:
+          - "SHALL 不写入任何 SKILL.md（原子失败，不留半完成态）"
+
+      - id: "SC-ISS-003"
+        confidence: medium
+        evidence: "constraints：FSTDD_PY 未设时兼容既有调用方"
+        given: "FSTDD_PY 未设置"
+        when: "运行 install_workbuddy_skills.py"
+        then: "解释器路径 SHALL 回落 sys.executable（既有行为不变）"

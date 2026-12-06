@@ -67,6 +67,11 @@
 
 - [ ] [2026-12-02-check-tooling-accuracy] **发布后复证口径冲突**（发布 v3.6.2 后实测）：`ci check-drift <change>` 的 (b) 把升版 commit `87ee976` 改的 `pyproject.toml` 判「范围蔓延」（检查器按 baseline 至今全部 diff 计，不区分 BUILD 改动 vs 发布动作面）；(n) 仍需 `FSTDD_ALLOW_LATE_CHANGE`。发布前用 allow env 复证 EXIT 0，升版后新产生的版本声明面改动属发布动作面——建议检查器提供 `--phase=deliver-published` 口径或让升版五处声明面自动豁免（release-ops §5 已提到「升版 5 处要预补 scope.paths」，但起草时不知要升版时无从预补）。D哥 裁定 2026-12-02：记录为已知口径冲突，不追改已发布内容
 
+- [ ] [2026-12-04-guard-hook-refresh] `upgrade._refresh_guard_hook` 用 `sys.executable` 构造 hook 命令，而安装器用 `FSTDD_PY`（校验后）—— 设 FSTDD_PY 统一解释器后，upgrade 又把 hook 写回 sys.executable，两源再次分叉（C1 代码评审，发现于 BUILD）。建议：共用同一解释器解析入口（如 `fstdd.cli.utils.resolve_python()`），让 guard/upgrade/install 三处都读它
+- [ ] [2026-12-04-guard-hook-refresh] `_validate_python_path` 只做 `is_file()`，未做 design 承诺的可执行校验（`os.access(X_OK)`）与相对路径 `.resolve()`（C1 代码评审，发现于 BUILD）。建议：补 X_OK 校验 + resolve
+- [ ] [2026-12-04-guard-hook-refresh] TC-GHR-004 未走 `_cmd_upgrade_current` 全流程，只直接调 `_refresh_guard_hook`；未断言非 0 退出/失败原因可见/版本文件未写（C1 测试评审，发现于 BUILD）。建议：monkeypatch guard 重配在 upgrade 主流程抛错 + 断言 CLI 退出码与 version.yaml 不变
+- [ ] [2026-12-04-guard-hook-refresh] `_SWALLOW` 不认 `as e` / 裸 except 形态、`FSTDD_PY` 双份逻辑漂移长期风险（本 change 已加一致性用例防漂移，但根治需单一事实源）
+
 ## 已处理
 
 - [x] [2026-10-31] 服务器 `/home/ubuntu/fstdd-inbox/` 的 3 个不完整批次 —— 已由 D哥 确认删除（2026-10-31 20:46，精确路径逐个 `rm -rf`，删后验证 3 个 GONE、完整批次 `203459` 的 112 files 完好）

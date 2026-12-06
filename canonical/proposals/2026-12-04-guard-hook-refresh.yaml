@@ -1,0 +1,146 @@
+meta:
+  change_id: "2026-12-04-guard-hook-refresh"
+  title: "修复 Guard hook 假升级：幂等 upsert 化 + 升版显式重配 + 安装源单一化"
+  created: "2026-12-04T01:22:00+08:00"
+  status: draft
+  version: "2.9"
+
+why:
+  problem: |
+    现版 CLI 重装后 hook 依旧指向旧版：guard.py:1143-1149 的幂等判定只查子串
+    `"guard check"` 是否存在，旧裸命令 `stdd guard check` 天然命中 ⇒ 新绝对路径
+    命令永不写入；安装器 install_workbuddy_skills.py:99 用 sys.executable 动态求值后
+    烘焙进 SKILL.md 快照，但升级流程不重配 hook，导致版本戳 3.6.2 而 hook 实执
+    3.4.0 期的旧逻辑（反漂移闸/安全策略失效，静默错判）。
+    实测：`.claude/settings.local.json:62` 存量裸命令，mtime 早于 3.6.2 安装；
+    两源 skill 解释器分叉（envs/default vs envs/fstdd）。
+  motivation: |
+    假升级是比假红更危险的失效——用户以为装了新版，实际 Guard 用旧码放行。
+    两路独立审计（调查员 + QA）交叉核对确认，QA 用内存求值实验复现 append SKIPPED。
+  evidence:
+    observed_at: "2026-12-03T17:10:00Z"
+    observed_base_git_sha: "5245688"
+    details: |
+      三路取证（报告 deliverables/gstack/debug-init-template-stale-interpreter-2026-12-04.md）：
+      - guard.py:1143-1149 子串幂等，旧 `stdd guard check` 自锁；
+      - guard.py:1171-1175 动态求值 f'"{sys.executable}" "{_cli}" guard check' 快照写入；
+      - .claude/settings.local.json:62 存量裸命令（gitignored，git pull 永不覆盖）；
+      - install_workbuddy_skills.py:99 用 FSTDD_PY|sys.executable 烘焙；
+      - QA 实验：stored hook 命中 predicate ⇒ append SKIPPED，应写新值 DIFFERENT=True；
+      - 两源分叉：~/.workbuddy-ai/skills (envs/default) vs ~/.workbuddy/skills (envs/fstdd)。
+      校正：D哥 所述「系统 conda / DKK_Fstdd-3.4.0 模板默认值」本机无字面，
+      conda 命中实为 WorkBuddy 内置忽略路径，DKK_Fstdd 是 GitHub 仓名/D 盘调试副本。
+
+what_changes:
+  - id: C1
+    description: |
+      把 _write_guard_settings 的「子串存在即跳过」改为按 matcher 的 upsert：
+      命中 Edit|Write PreToolUse guard 项时，若 command 不等于当前 _guard_cmd 则替换；
+      兼容旧裸 `stdd guard check` 与裸 python 前缀的迁移。
+    type: modified
+  - id: C2
+    description: |
+      upgrade.py 升版流程显式调用 guard 重配（带 --force 语义），不再依赖 init 的幂等跳过。
+    type: modified
+  - id: C3
+    description: |
+      安装器尊重 FSTDD_PY 显式解释器并写入两源 SKILL.md；补文档说明「重装后须验证 hook
+      command 指向当前 venv + bin/fstdd」，防止两源解释器分叉造成假升级。
+    type: modified
+
+capabilities:
+  new: []
+  modified:
+    - name: "guard-hook-input-robustness"
+      description: |
+        既有 Guard hook 注册能力增强：从「存在即跳过」升级为「值不一致即刷新」，
+        覆盖历史裸命令迁移场景（stdd → fstdd、裸 python → 绝对路径）。
+    - name: "install-source-single"
+      description: |
+        既有安装源单一化能力增强：显式 FSTDD_PY 覆盖 sys.executable，两源
+        （~/.workbuddy-ai/skills 与 ~/.workbuddy/skills）写一致解释器；升版流程显式重配 hook。
+
+scope:
+  mode: strict
+  paths:
+    - "upstream/fstdd/cli/commands/guard.py"            # C1
+    - "upstream/fstdd/cli/commands/upgrade.py"          # C2
+    - "upstream/fstdd/cli/utils.py"                     # C3（校验函数单一事实源）
+    - "tools/install_workbuddy_skills.py"               # C3（内联校验，自包含约束）
+    - "upstream/tests/commands/test_guard*.py"          # C1/C2 回归
+    - "upstream/tests/commands/test_upgrade*.py"        # C2 回归
+    - "upstream/tests/commands/test_guard_hook_refresh.py"  # 本 change 新增
+    - "tests/test_subprocess_encoding_policy.py"        # 仓库根守卫（文本 I/O 契约）
+    - "docs/WORKBUDDY_INSTALL_NOTES.md"                 # C3 文档
+  exempt:
+    # DELIVER 三自动步骤标准产物（上轮 v3.6.2 实测返工两次后预置）
+    - "canonical/"
+    - ".fstdd/changes/"
+    - ".fstdd/knowledge/"
+    # 他人 change 产物（K 节点 2026-12-03-community-graph-hub-sync），非本 change 声明面
+    - ".fstdd/archive/2026-12-03-community-graph-hub-sync/"
+    - ".fstdd/experiences/WBCC-0803ADF7-EXP-2026-0032-community-config-section-name-collision.md"
+    - "specs/community-graph-scp-fetch/"
+    - ".fstdd/code-structure/deltas/2026-12-03-community-graph-hub-sync.md"
+
+constraints:
+  - "不删活跃 skill 目录 or 影子备份（~/.workbuddy/ 是程序自有目录，按约定不清理）"
+  - "hook 配置仍写 .claude/ + .codebuddy/ 两处，行为不变；只改幂等语义"
+  - "FSTDD_PY 未设时回落 sys.executable，保持既有调用方兼容"
+  - "旧裸 `stdd guard check` 必须能被迁移，不能只认新格式"
+  - "全程只读审计已结束；本 change 的 BUILD 才可写 guard.py / upgrade.py / 安装器"
+
+stakeholders:
+  - "FSTDD 用户（假升级会导致安全策略静默失效）"
+  - "FSTDD CLI owner（guard/upgrade/install 维护方）"
+  - "D哥（本机两源安装与存量 hook 清理执行方）"
+
+risk_areas:
+  - capability: "guard-hook-input-robustness"
+    risk: "upsert 误伤用户自定义的同 matcher hook 项"
+    mitigation: "只替换 command 含 'guard check' 且 matcher=Edit|Write 的项，其余原样保留；写前读后比对"
+  - capability: "install-source-single"
+    risk: "FSTDD_PY 指向不存在解释器导致两源写坏"
+    mitigation: "写入前校验解释器可执行；失败即报错退出，不静默回落"
+
+non_goals:
+  - "不自动改动用户 ~/.workbuddy/ 市场插件目录（程序自有，会自行重建）"
+  - "不清理影子备份 _fstdd-shadow-backup/（已移出扫描路径，属历史证据）"
+  - "不修改用户存量 .claude/settings.local.json（需 D哥 手动执行 guard init 刷新）"
+  - "不修 5739/吴高冬那 8 项的归属争议（已单独出报告）"
+
+anti_goals:
+  - "不得为过门禁而放宽既有 guard 断言或把 WARN 改静默 PASS"
+  - "不得把 hook 命令写成裸名（必须绝对路径 + 双引号，避免 PATH 解析到旧版）"
+  - "不得在 upgrade 里吞掉 guard 重配失败（失败须显式报错，不能假升级）"
+
+alternatives_considered:
+  - option: "仅在 init 里强制覆盖 hook（--force）"
+    tradeoff: "改动最小，但 upgrade 路径仍不刷新，假升级仍在"
+    rejected_because: "根因是升版不重配；只改 init 会在 upgrade 场景复发"
+  - option: "把 hook 配置纳入 git 版本控制"
+    tradeoff: "可随 pull 更新，但 settings.local.json 是用户本地配置，纳入版本控制会污染用户态"
+    rejected_because: "违背本地配置不入库的约定；且无法解决首次烘焙旧值问题"
+  - option: "装新版时检测并提示用户手动重配"
+    tradeoff: "零代码风险，但依赖用户行动，无法保证修复"
+    rejected_because: "假升级是静默失效，提示不足以闭环；需在流程内自动重配"
+
+critical:
+  is_critical: false
+  risk_assessment:
+    safety_critical: false
+    financial: false
+    cross_system: false
+
+anchoring:
+  level: L1
+  reference_changes: []
+
+success_criteria:
+  - "SC-1: 存量裸 `stdd guard check` 的 settings.local.json 跑 guard init 后，command 变为当前 venv python.exe + 当前 repo 的 bin/fstdd 绝对路径（upsert 命中替换）"
+  - "SC-2: 已是新命令的 settings.local.json 再跑 guard init，文件内容不变（幂等保持）"
+  - "SC-3: 用户自定义的非 guard PreToolUse hook 项在 upsert 后原样保留"
+  - "SC-4: upgrade 流程调用 guard 重配；guard 重配失败时 upgrade 非 0 退出且不吞错"
+  - "SC-5: 设 FSTDD_PY=<显式解释器> 后两源 SKILL.md 的 py 路径一致且等于该值"
+  - "SC-6: 相关 pytest 全绿（guard/upgrade/install 测试 + 仓库根守卫）"
+  - "SC-7: 端到端——guard init 后 grep 'guard check' 的 command 以新 venv python.exe + bin/fstdd 绝对路径开头，无 stdd/anaconda/tmp-fstdd-gh"

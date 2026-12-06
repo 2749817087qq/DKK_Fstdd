@@ -1,0 +1,9 @@
+designs: {}
+proposals:
+  2026-12-04-guard-hook-refresh: proposals/2026-12-04-guard-hook-refresh.yaml
+specs:
+  agent:
+    2026-12-04-guard-hook-refresh: specs/agent/2026-12-04-guard-hook-refresh.yaml
+  code:
+    2026-12-04-guard-hook-refresh: specs/code/2026-12-04-guard-hook-refresh.yaml
+version: '2.9'

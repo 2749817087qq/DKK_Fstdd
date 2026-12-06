@@ -444,6 +444,28 @@ def _write_upgrade_notes(project_root: Path, old_ver: str, new_ver: str) -> None
     notes_path.write_text(_yaml.dump(notes, allow_unicode=True, default_flow_style=False), encoding="utf-8")
 
 
+def _refresh_guard_hook(project_root: Path, guard_cmd: str | None = None) -> None:
+    """升版后显式重配 Guard hook（change 2026-12-04-guard-hook-refresh）。
+
+    旧实现依赖 init 的幂等跳过：存量旧命令名（见 legacy-patterns 表）命中子串后
+    永不刷新，导致「版本戳已升、hook 仍跑旧逻辑」的假升级。此函数由 upgrade 主流程在
+    平台重装后、版本写入前调用；任何失败直接抛出，由调用方非 0 退出，
+    绝不吞错（anti-goal：不得假升级）。
+    """
+    import sys as _sys
+    from ..utils import get_stdd_source
+
+    if guard_cmd is None:
+        _cli = get_stdd_source() / "bin" / "fstdd"
+        guard_cmd = (
+            f'"{_sys.executable}" "{_cli}" guard check '
+            "--platform claude-code --hook-stdin"
+        )
+    from .guard import _write_guard_settings
+    for _sub in (".claude", ".codebuddy"):
+        _write_guard_settings(project_root / _sub / "settings.local.json", guard_cmd)
+
+
 def _cmd_upgrade_current(args: argparse.Namespace) -> None:
     """Upgrade current project."""
     from ..utils import get_source_version, get_project_version, compare_versions, get_stdd_source
@@ -532,6 +554,10 @@ def _cmd_upgrade_current(args: argparse.Namespace) -> None:
     # Reinstall platforms
     platforms = _detect_installed_platforms(project_root)
     _reinstall_platforms(project_root, stdd_source, platforms)
+
+    # 升版后显式重配 Guard hook（2026-12-04-guard-hook-refresh）：
+    # 不再依赖 init 的幂等跳过；失败直接抛出，由 CLI 顶层非 0 退出，不吞错。
+    _refresh_guard_hook(project_root)
 
     # Write version
     now = utc_now_iso()
