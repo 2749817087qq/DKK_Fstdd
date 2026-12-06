@@ -497,10 +497,11 @@ python tools/share_experience.py --export
 ## 11. 版本与文档（**文档导航**）
 
 ### 版本历史
-**当前版本：`3.6.2`** ｜ 完整更新日志见 **[`CHANGELOG.md`](./CHANGELOG.md)**
+**当前版本：`3.6.3`** ｜ 完整更新日志见 **[`CHANGELOG.md`](./CHANGELOG.md)**
 
 | 版本 | 日期 | 主题（一句话） | 值不值得升 |
 |---|---|---|---|
+| **3.6.3** | 2026-12-06 | **Guard hook 假升级修复** —— 重复安装按 command 指纹 upsert（不再子串存在即跳过）· 升版显式重配 hook 且失败非 0 不吞错 · `FSTDD_PY` 解释器写前校验（CLI + 安装器双份一致性防漂移） | ✅ **必升** —— 修复前重复安装/升版后 Guard hook 停在旧配置却显示成功，门禁静默失效；校验后解释器指错会显式报错而非静默装坏 |
 | **3.6.2** | 2026-12-02 | **检查工具精度修正** —— `(g)` AND 按 scenario 分块计数（不再整份误报）· `(q)` 红绿证据按声明 scope 收窄 · 全局经验库 `FSTDD_GLOBAL_EXPERIENCES_DIR` env 覆盖 · proposal 四方对齐 15 段 · 审计器覆盖行尾注释绕过（`except Exception:  # noqa`）。6 维独立审计 0 不通过 | ✅ **必升** —— 修掉 5 处「工具说自己检查了、实际判据错位」的失真：正常 spec 因多 scenario 必然 WARN、多 change 共享测试文件时红绿证据互相污染、conftest 隔离写开发机 HOME、模板四方段数不一致、行尾注释成为审计盲区 |
 | **3.6.0** | 2026-10-30 | **反漂移三道闸** —— 把「AI 凭猜测提出要处理的问题」做成可机器拦截：闸1 断言证据（`gate approve` 强制 `[F]` 标签 + `check_claims` 核实版本号）· 闸2 范围锁（`(b)` 重写，按 `scope.paths` 判，WARN→**FAIL**）· 闸3 收尾冻结（deliver 相位拦新增源文件）。新命令 `fstdd ci check-drift`，新模板 `.fstdd/backlog.md` | ✅ **必升** —— 修掉 3 处「让门禁永远绿」的判据缺陷（`(b)` 判据锚点错配、TC 覆盖只扫 `tests/`、`check_claims` 假阳性）。升级后 `gate approve` 必须带 `[F]` 证据 |
 | **3.5.0** | 2026-10-27 | **安装身份与门禁可信度收口** —— 新增 `fstdd installation-id`（零副作用补 `installation_id`）+ 经验 ID 加安装前缀（消多项目撞号 8 例）+ 装完自动清影子副本（且不误移活跃实例）+ 经验库 fsync 原子落盘 / edges 幂等去重 + 门禁三处假红修复（测试文件识别失明、TC-ID 查重口径、`phase-integrity` 作用域） | ✅ **必升** —— 多项目并存会**经验 ID 撞号**（同 ID 不同内容）；装完会留 7 个影子目录；门禁假红会让你习惯性忽略红灯 |

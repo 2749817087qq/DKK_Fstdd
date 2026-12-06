@@ -2,10 +2,23 @@
 # 发行版口径：fstdd_version（须 = .fstdd/config.d/project.yaml 的 stdd_version）
 # vendored 上游内核口径：upstream_version（= upstream/ 内核，见 upstream/CHANGELOG.md 与 upstream/pyproject.toml）
 installation_id: STDD-EFC09CF4
-fstdd_version: "3.6.2"
+fstdd_version: "3.6.3"
 upstream_version: "3.1.0"
-released_at: "2026-12-02T19:20:00+08:00"
+released_at: "2026-12-06T21:07:10+08:00"
 changelog: |
+  v3.6.3 — Guard hook 假升级修复版
+
+  交付（1 change: 2026-12-04-guard-hook-refresh）：
+  - (C1) _write_guard_settings 从「子串存在即跳过」改为按 command 指纹 upsert（兼容无 matcher 旧项），
+    修复重复安装时 Guard hook 不更新的假升级
+  - (C2) upgrade.py 新增 _refresh_guard_hook，升版显式重配 hook，失败非 0 不吞错
+  - (C3) FSTDD_PY 显式解释器写前校验（CLI utils + 安装器内联双份，一致性用例防漂移）
+  - 归档 + specs 合并 + structure merge + canon verify 2/2；经验回传 122 条；KG +13（481）
+
+  质量：新测试 10/10 / 审计 13/13 / 仓库根 392 passed·0 failed·6 skipped；
+  全量 1232 passed + 2 已归因环境失败；ci check-failures EXIT 0 / 三闸闸1闸2 PASS；
+  审计哨兵 0 提示；C1 三代理评审严重 1 已修、高危 3 修 2 项入 backlog 1 项。
+
   v3.6.2 — 检查工具精度修正版
 
   交付（1 change: 2026-12-02-check-tooling-accuracy）：
