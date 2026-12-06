@@ -100,3 +100,13 @@ command 须以新 venv python.exe + bin/fstdd 绝对路径开头，无 `stdd`/`a
 ## 7. 经验沉淀（C5）
 
 2 条新经验入库（隔离目录 `_tmp/exp-add-iso`）：EXP-2026-0053（幂等子串判据假升级）/ 0054（双实现漂移假绿）。
+
+
+## 8. DELIVER 收口与 (n) 时间线悖论
+
+- 提交 `6c9e1e2`（fix(guard): 假升级修复）后复跑三闸，`(n)` 判新增 1 个测试文件
+  `upstream/tests/commands/test_guard_hook_refresh.py` 为「收尾新增」FAIL。
+- **根因**：`build.confirmed_at`（Gate 3 时刻）反查边界落上一批 commit `5245688`，
+  本 change 自己的 BUILD 产出被误判 —— 与 v3.6.2 同一时间线悖论（已入 backlog）。
+- **处置**：按框架逃生阀 `FSTDD_ALLOW_LATE_CHANGE='本 change 自身 BUILD 产出的新测试文件…已随 6c9e1e2 提交'` 显式放行（理由留痕于检查输出），不伪造时间戳。放行后三闸 EXIT 0。
+- 交付决策：不打 tag（工具链 PATCH 修复，等下一次统一升版；每周日 21:00 自动发布自动化会覆盖）。
